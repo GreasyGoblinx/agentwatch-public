@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.log
+.env*
+*.sqlite*
+*.jsonl
+*.bak
+gemini-jobs/
+activity.txt
+.DS_Store

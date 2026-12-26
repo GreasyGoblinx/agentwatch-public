@@ -1,0 +1,3238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Watch</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141c3c'/%3E%3Cpath d='M4 18 12 6l5 7 3-4 8 9Z' fill='%23f3f6ff'/%3E%3Cpath d='M4 21h24l-8 6-3-3-5 4Z' fill='%23f3f6ff' opacity='.35'/%3E%3C/svg%3E">
+<style>
+/* Polar twilight. Every view stands in a real place, and its ground colour comes from that photograph.
+   Lamp amber is the light in a cabin window. It only ever means someone is working now. */
+@font-face{font-family:Schibsted;src:url(/SchibstedGrotesk.ttf) format("truetype");font-weight:400 900;font-display:swap}
+:root{
+ color-scheme:dark;
+ --bg:#141c3c;--ink:#f3f6ff;--soft:#c8d1ee;--muted:#a0acd4;
+ --line:rgb(196 210 255/.15);--raise:rgb(196 210 255/.065);--lift:rgb(196 210 255/.12);
+ --lamp:#ffc873;--ice:#b4ccff;--rose:#ffa3a0;--sky:clamp(400px,54vh,580px);
+ --sheet:color-mix(in oklab,var(--bg) 91%,#c4d2ff)
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scrollbar-color:rgb(196 210 255/.25) transparent}
+body{margin:0;min-height:100vh;position:relative;overflow-x:hidden;background:var(--bg);color:var(--ink);font:400 15px/1.5 Schibsted,"Segoe UI",system-ui,sans-serif;transition:background-color 1.1s ease}
+body[data-view=home]{--sky:clamp(620px,94vh,1080px)}
+button,select,input{font:inherit;color:inherit;background:none;border:0;padding:0;min-width:0}
+button,select,summary{cursor:pointer}
+button{text-align:left}
+h1,h2,h3,p{margin:0}
+a{color:inherit}
+svg{width:18px;height:18px;flex:none;vertical-align:middle}
+small,time,.sub{font-size:13px;color:var(--muted);font-weight:400}
+:focus-visible{outline:2px solid var(--ice);outline-offset:3px;border-radius:4px}
+section,aside,article{min-width:0}
+/* A #crew link names a view, not a place to scroll to. */
+.view{scroll-margin-top:4000px}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.clip,.lines{overflow:hidden;text-overflow:ellipsis}
+.clip{white-space:nowrap}
+.lines{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.link{color:var(--soft);font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap}
+.link:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.label{font-size:13px;color:var(--muted);font-weight:500}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+
+/* The place */
+#place{position:absolute;inset:0 0 auto;height:calc(var(--sky)*1.9);z-index:-1;overflow:hidden;pointer-events:none}
+.vista,.lake,#weather{position:absolute;left:0;right:0;height:var(--sky)}
+.vista{top:0;mask-image:linear-gradient(#000 68%,rgb(0 0 0/.55) 84%,transparent)}
+.vista i,.lake i{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity 1.1s ease}
+.vista i.visible,.lake i.visible{opacity:1}
+.vista:after{content:"";position:absolute;inset:0;background:linear-gradient(color-mix(in srgb,var(--bg) 84%,transparent),color-mix(in srgb,var(--bg) 44%,transparent) 13%,transparent 32%),linear-gradient(76deg,color-mix(in srgb,var(--bg) 72%,transparent),transparent 46%),linear-gradient(0deg,color-mix(in srgb,var(--bg) 55%,transparent),transparent 34%)}
+/* The same photograph, upside down and out of focus, as if the page below were still water. */
+.lake{top:calc(var(--sky)*.86);transform:scaleY(-1);opacity:.42;mask-image:linear-gradient(0deg,transparent,#000 22%,transparent 92%)}
+#weather{overflow:hidden;mask-image:linear-gradient(#000 60%,transparent)}
+#weather i{position:absolute;top:-10px;border-radius:50%;aspect-ratio:1;background:#fff;animation:fall linear infinite}
+@keyframes fall{45%{transform:translate(-4vw,calc(var(--sky)*.45))}to{transform:translate(-13vw,calc(var(--sky) + 20px))}}
+
+/* Header */
+.wrap{width:100%;max-width:1520px;margin:0 auto;padding-inline:clamp(18px,4.4vw,76px)}
+header .wrap{height:88px;gap:12px}
+.logo{width:34px;height:34px}
+.brand{font-size:19px;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+#tabs{display:flex;gap:clamp(16px,2.1vw,34px);margin-left:clamp(20px,4vw,68px)}
+#tabs button{position:relative;padding:10px 0;font-weight:500;color:color-mix(in srgb,var(--ink) 78%,transparent);white-space:nowrap}
+#tabs button svg{display:none}
+#tabs button:hover,#tabs button[aria-pressed=true]{color:var(--ink)}
+#tabs button[aria-pressed=true]:after{content:"";position:absolute;left:0;right:0;bottom:4px;height:2px;border-radius:2px;background:var(--ink)}
+select,input:not([type=checkbox]),.control{height:36px;border-radius:18px;padding:0 14px;font-size:14px;background-color:color-mix(in srgb,var(--bg) 46%,transparent);border:1px solid var(--line)}
+select:hover,.control:hover{background-color:color-mix(in srgb,var(--bg) 70%,transparent);border-color:rgb(196 210 255/.34)}
+select option{background:#1a2347;color:#f3f6ff}
+#project{max-width:200px;margin-left:auto}
+header .wrap>.grow{display:none}
+#projectRail,header .control span{display:none}
+#live{font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px;margin:0 6px;white-space:nowrap}
+#live:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.off #live{color:var(--rose)}.off #live:before{background:currentColor}
+header .control{width:36px;padding:0;display:grid;place-items:center;font-size:17px}
+#snow[aria-pressed=false],#sound[aria-pressed=false]{color:var(--muted)}
+
+/* Arrival: the clock and the weekly limits sit in the photograph */
+main.wrap{padding-bottom:110px}
+#ridge{display:grid;grid-template:1fr auto/1fr auto;min-height:calc(var(--sky) - 88px - 74px);padding:18px 0 30px}
+#skyClock{grid-area:2/1;align-self:end}
+#dateLabel{font-size:19px;font-weight:500}
+#localClock{font-size:clamp(92px,13.4vw,214px);font-weight:400;line-height:.92;letter-spacing:-.065em;margin:6px 0 16px -.045em}
+#station{font-size:19px;color:var(--ink);display:flex;align-items:center;gap:11px}
+#station:before{content:"";width:9px;height:9px;border-radius:2px;background:var(--lamp);box-shadow:0 0 16px 3px rgb(255 190 100/.6)}
+#station:empty{display:none}
+#quota{grid-area:1/2;width:268px;font-size:14px}
+#quota .limitHeading{font-weight:500;margin-bottom:14px}
+#quota .limitGrid{display:grid;gap:15px}
+#mast{display:grid;grid-template-columns:1fr auto auto;align-items:end;gap:8px 26px;min-height:calc(var(--sky) - 88px - 96px);padding-bottom:34px}
+body:not([data-view=home]) .scenes{top:104px}
+body[data-view=home] #mast,body:not([data-view=home]) #ridge,#summaryLine,body[data-view=home] #observatory>:not(#sources){display:none}
+h1{font-size:clamp(58px,8.4vw,132px);font-weight:400;line-height:.95;letter-spacing:-.055em;margin-left:-.045em}
+#route{font-size:19px;font-weight:500;margin-bottom:8px}
+#activeLine button{gap:12px;font-weight:500}
+.pile{display:flex;padding-left:9px}
+.pile .face{width:36px;margin-left:-9px}
+#find{height:36px;padding:0 16px;border-radius:18px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 46%,transparent);font-size:14px}
+kbd{font:inherit;margin-left:22px;color:var(--muted)}
+.scenes{position:absolute;z-index:1;top:calc(var(--sky) - 122px);right:max(clamp(18px,4.4vw,76px),calc(50vw - 684px));display:flex;gap:10px;font-size:14px}
+.scenes button{color:var(--ink);font-weight:500;padding:6px 0}
+.scenes button:hover{color:var(--ink)}
+header,#mast,#ridge,.scenes{text-shadow:0 1px 18px color-mix(in srgb,var(--bg) 80%,transparent)}
+header select{text-shadow:none}
+.scenes svg{width:15px}
+
+/* Weekly limits */
+.limitHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.weeklyLine{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.weeklyLine b{font-weight:500}
+.weeklyLine span{font-size:13px;color:var(--soft)}
+.weeklyLine strong{margin-right:.14em;font-size:20px;font-weight:500;letter-spacing:-.02em;color:var(--ink)}
+.weeklyTrack,.track,.load{height:4px;border-radius:4px;background:rgb(214 224 255/.2);overflow:hidden}
+.weeklyTrack{margin-top:6px}
+.weeklyTrack i,.track i,.load i{display:block;height:100%;border-radius:4px;background:var(--ice)}
+.weeklyTrack i{transition:width .8s ease}
+#quota .weeklyTrack i{background:var(--ink)!important}
+
+/* Providers: one line along the shore */
+#sources{margin-bottom:56px}
+.sourceGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line)}
+.sourceGrid button{display:grid;grid-template-columns:28px auto 1fr;gap:3px 12px;align-items:center;padding:20px clamp(14px,1.7vw,28px)}
+.sourceGrid button+button{border-left:1px solid var(--line)}
+.sourceGrid button:hover,.sourceGrid button[aria-pressed=true]{background:var(--raise)}
+.sourceGrid button[aria-pressed=true]{box-shadow:inset 0 -2px var(--ink)}
+.providerMark{width:26px;height:24px;color:var(--source);grid-row:1/3}
+.sourceGrid strong{font-size:18px;font-weight:600;letter-spacing:-.015em}
+#sources b{justify-self:end;font-size:14px;font-weight:500;color:var(--muted)}
+#sources .lit{color:var(--lamp)}
+.sourceMeta{font-size:14px;color:var(--soft);white-space:nowrap}
+.micro{display:flex;align-items:end;gap:2px;height:20px;justify-content:end}
+.micro i{flex:1;max-width:4px;min-height:2px;border-radius:2px 2px 0 0;background:var(--source)}
+
+.watchRow,.delivery,.signal,.event,.ranked button{position:relative}
+:is(.watchRow+.watchRow,.delivery+.delivery,.signal+.signal,.event+.event,.ranked button+button):before{content:"";position:absolute;inset:0 14px auto;border-top:1px solid var(--line)}
+
+/* Portraits */
+.face{width:46px;aspect-ratio:1;flex:none;align-self:center;border-radius:50%;background:url(/crew.png) var(--x) var(--y)/1200% auto;position:relative}
+.zz{position:absolute;right:-9px;top:-5px;font-size:11px;font-weight:600;color:var(--soft)}
+.modelTag,.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--soft);white-space:nowrap;vertical-align:middle;max-width:100%}
+.modelTag:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tint);flex:none}
+.badge{color:var(--muted);margin-left:10px;overflow:hidden;text-overflow:ellipsis}
+
+/* Overview */
+h2,.sectionTitle,.telehead b{font-size:27px;font-weight:500;letter-spacing:-.032em;line-height:1.2}
+#home{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(300px,1fr);gap:clamp(36px,5.4vw,96px)}
+#home>div{min-width:0}
+.watchHead,.sectionTitle{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+#onDuty{color:var(--lamp);margin-left:6px}
+/* Long lists sink into the water instead of being cut off */
+#liveCrew,#feed{padding-bottom:44px;-webkit-mask:linear-gradient(#000 calc(100% - 56px),transparent);mask:linear-gradient(#000 calc(100% - 56px),transparent)}
+#liveCrew{max-height:520px;overflow:auto;scrollbar-width:thin;margin:0 -14px 40px}
+.watchRow{display:flex;align-items:center;gap:18px;width:100%;padding:14px;border-radius:12px}
+.watchRow:hover,.delivery:hover,.signal:hover,.event:hover,.worker:hover,.job:hover,.nap:hover,.ranked button:hover,.working .row:hover,.usageRow:hover,.modelLine:not(.tableHead):hover{background:var(--raise)}
+.watchRow .face{width:52px;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--lamp),0 0 26px 2px rgb(255 190 100/.38)}
+.watchBody{flex:1;min-width:0}
+.watchName{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
+.watchName strong{font-size:18px;font-weight:600;letter-spacing:-.015em}
+.watchRole{font-size:13px;color:var(--muted)!important}
+.watchTask{color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.watchTime{text-align:right;max-width:26%}
+.watchTime b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idle,.empty{padding:24px 14px;color:var(--soft)}
+.delivery{display:flex;gap:15px;width:calc(100% + 28px);margin:0 -14px;padding:15px 14px;border-radius:12px}
+.delivery .face{width:40px;align-self:flex-start;margin-top:3px}
+.delivery .row{flex-wrap:wrap;gap:0 12px}
+.delivery strong{font-size:16px;font-weight:600}
+.delivery .badge{display:none}
+.delivery p{color:var(--soft);margin:2px 0 3px}
+
+/* Goals */
+.goal{background:var(--raise);border-radius:18px;padding:26px 28px;margin-bottom:16px}
+.goalhead{width:100%;align-items:flex-start;gap:18px}
+.goalhead .face{width:52px;align-self:flex-start}
+.goalhead .label{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;color:var(--ink);font-size:15px}
+.goalhead .label svg{width:15px}
+.origin,.basis,.crewline{font-size:13px;color:var(--muted)}
+.title{font-weight:500;letter-spacing:-.018em;line-height:1.32;overflow-wrap:anywhere}
+.goalhead .title{font-size:21px;margin-top:10px;-webkit-line-clamp:3}
+.goalhead:hover .title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.score{text-align:right;flex:none}
+.score b{display:block;font-size:20px;font-weight:500;letter-spacing:-.02em}
+.goal .track{margin:18px 0}
+.leadnote{margin-top:14px;color:var(--soft)}
+.leadnote b{color:var(--ink);font-weight:600;margin-right:10px}
+.proofs{display:grid;gap:6px;margin-top:14px;color:var(--soft);font-size:14px}
+.proof time{margin-right:8px}
+.basis,.crewline{margin-top:14px}
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-top:18px}
+.phase{border-top:2px solid var(--tone);padding-top:12px}
+.done{--tone:var(--ice)}.doing{--tone:var(--lamp)}.left{--tone:rgb(196 210 255/.32)}
+.phase .label{color:var(--ink)}
+.step{padding:8px 0;font-size:14px;overflow-wrap:anywhere}
+.step+.step{border-top:1px solid var(--line)}
+.step b{font-weight:500}
+.working{margin-top:16px}
+.working .row{width:calc(100% + 16px);margin:0 -8px;padding:8px;border-radius:10px;font-size:14px}
+.working .face{width:30px;box-shadow:0 0 0 2px var(--lamp)}
+.working .clip{color:var(--soft)}
+.split summary{font-size:13px;color:var(--soft);margin-top:12px}
+.milestones{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px}
+.milestone{font-size:13px;color:var(--soft)}
+.goal.advance{animation:lit 2.4s ease-out}
+@keyframes lit{from{background:rgb(255 200 115/.24)}}
+.track i{animation:fill .9s ease-out}
+@keyframes fill{from{width:var(--from)}}
+.track .moving{width:34%;background:linear-gradient(90deg,transparent,var(--lamp),transparent);animation:work 3s ease-in-out infinite alternate}
+@keyframes work{from{transform:translateX(-30%)}to{transform:translateX(224%)}}
+.off .moving{animation-play-state:paused;background:var(--muted)}
+
+/* Crew */
+.crewIntro{margin-bottom:30px;gap:14px;flex-wrap:wrap}
+.crewIntro h2{flex:1 0 auto}
+.crewIntro label{display:flex;gap:9px;align-items:center;color:var(--soft);font-size:14px;cursor:pointer}
+#hideDone{appearance:none;width:18px;height:18px;margin:0;border:1.5px solid var(--soft);border-radius:5px;display:grid;place-items:center;cursor:pointer}
+#hideDone:checked{background:var(--ice);border-color:var(--ice)}
+#hideDone:checked:before{content:"";width:9px;height:5px;border:solid var(--bg);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);margin-bottom:56px}
+.metric{padding:20px clamp(12px,1.7vw,28px)}
+.metric+.metric{border-left:1px solid var(--line)}
+.metric:hover,.metric[aria-pressed=true]{background:var(--raise)}
+.metric[aria-pressed=true]{box-shadow:inset 0 -2px currentColor}
+.metric svg{display:none}
+.metric b{display:block;font-size:clamp(36px,4.2vw,62px);font-weight:400;letter-spacing:-.05em;line-height:1}
+.metric span{display:block;color:var(--soft);margin-top:6px}
+#board>section{margin-bottom:58px}
+#board h2{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+#board h2 svg{display:none}
+.counter{color:var(--muted)}
+#active .counter{color:var(--lamp)}
+.mission{background:var(--raise);border-radius:18px;overflow:hidden;margin-bottom:14px}
+.hero{display:block;width:100%;padding:26px 28px}
+.hero>.row{gap:20px;align-items:flex-start}
+.hero .face{width:68px;align-self:flex-start;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--lamp),0 0 30px 2px rgb(255 190 100/.34)}
+.hero:hover,.teamhead:hover{background:var(--raise)}
+.tag{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--soft)}
+.tag .dot{color:var(--lamp);border-radius:2px}
+.hero .title{font-size:22px;margin:7px 0 9px;-webkit-line-clamp:3}
+.hero .sub{display:flex;flex-wrap:wrap;gap:0 10px;align-items:center;font-size:14px;color:var(--soft)}
+.hero .sub strong{color:var(--ink);font-weight:600}
+.report{margin-top:18px;color:var(--soft)}
+.report .track{margin-bottom:16px;height:2px}
+.report p+p{margin-top:6px}
+.stats{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}
+.stats span{display:flex;gap:7px;align-items:center}
+.stats svg{width:14px;opacity:.75}
+.team{border-top:1px solid var(--line);padding-bottom:12px}
+.teamhead{width:100%;padding:16px 28px;color:var(--soft);font-size:14px}
+.teamhead b{font-size:16px;font-weight:600;color:var(--ink)}
+.teamhead strong{font-weight:600;color:var(--ink)}
+.team .track{margin:0 28px 12px}
+.lane{padding:8px 16px}
+.lanehead{padding:6px 12px;color:var(--ink)}
+.worker{display:flex;align-items:center;gap:15px;width:100%;padding:11px 12px;border-radius:12px}
+.worker .face{width:40px}
+.worker:has(.label.Active) .face{box-shadow:0 0 0 2px var(--lamp)}
+.worker .row{flex-wrap:wrap;gap:0 12px}
+.worker strong{font-weight:600}
+.worker .badge{margin:0}
+.worker .lines{color:var(--soft);font-size:14px}
+.worker .lines b{color:var(--ink)!important;font-weight:500}
+.worker .label{text-align:right;flex:none}
+.worker .Active{color:var(--lamp)}.worker .Done{color:var(--ice)}
+.earlier{display:block;padding:4px 12px 6px 67px;font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.earlier:hover{text-decoration:underline}
+#completed .mission,#quiet .mission{background:none;border-radius:0;margin:0 -14px;box-shadow:0 -1px var(--line)}
+#completed .team,#quiet .team{border:0}
+#completed .teamhead,#quiet .teamhead{padding:8px 14px 8px 76px}
+#completed .team .track,#quiet .team .track{margin:0 14px 10px 76px}
+#completed .lane,#quiet .lane{padding-left:64px}
+.job{display:flex;align-items:center;gap:16px;width:100%;padding:18px 14px;border-radius:12px}
+.job .title{font-size:17px;margin:2px 0 4px}
+.job .check{color:var(--ice)}
+#quiet .hero{padding:18px 14px}
+#quiet .hero .face{width:46px;box-shadow:none;filter:saturate(.6)}
+#quiet .tag .dot{color:var(--rose)}
+#quiet .title{font-size:17px}
+#sleep .lanehead{padding:20px 0 8px}
+.naps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 14px;margin:0 -12px}
+.nap{display:flex;align-items:center;gap:15px;padding:12px;border-radius:12px}
+.nap .face{filter:brightness(.66) saturate(.6)}
+.nap .badge{margin-left:8px}
+#archives summary{padding:16px 0;color:var(--soft)}
+
+/* Models */
+.lensHead,.shareHeader{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:26px}
+.lensHead small,.shareHeader small{display:block;margin-top:5px}
+.lensControls,.shareControls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#lensFilter button{margin-bottom:18px;padding:7px 16px;border-radius:18px;background:var(--lift)}
+#rings{display:grid;grid-template-columns:1.22fr 1fr 1fr;gap:clamp(24px,3.4vw,58px);margin-bottom:68px}
+h3{font-size:16px;font-weight:600;letter-spacing:-.01em}
+#rings h3{margin-bottom:18px;display:flex;justify-content:space-between;align-items:baseline}
+.pieBody{display:flex;align-items:center;gap:24px}
+.ring{width:132px;aspect-ratio:1;flex:none;position:relative;display:grid;place-content:center;text-align:center}
+.ring:before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--pie);mask:radial-gradient(closest-side,transparent 79%,#000 80%)}
+.ring strong{font-size:25px;font-weight:500;letter-spacing:-.035em;line-height:1.1}
+.ring small{font-size:12px;max-width:84px;line-height:1.3}
+.key{flex:1;min-width:0;max-height:220px;overflow:auto;scrollbar-width:thin}
+.key button{display:flex;align-items:center;width:100%;gap:9px;padding:5px 6px;border-radius:7px;font-size:14px;color:var(--soft)}
+.key button:hover:not(:disabled){background:var(--raise);color:var(--ink)}
+.key button:disabled{cursor:default}
+.key span{flex:1}
+.key b{margin-left:6px;font-weight:500;color:var(--ink)}
+.key small{width:46px;text-align:right}
+.key i,.distKey i,.shareRow i,.mix i{display:inline-block;width:9px;height:9px;border-radius:3px;flex:none}
+.hist{height:132px;display:flex;align-items:stretch;gap:2px;border-bottom:1px solid var(--line)}
+.hist div{flex:1;display:flex;flex-direction:column-reverse;gap:1px}
+.hist i{display:block;width:100%;min-height:1px}
+.hist i:last-child,#hourBars i:last-child{border-radius:3px 3px 0 0}
+.hist div:hover{background:var(--raise)}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:8px}
+#models{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px clamp(28px,4vw,68px);align-items:start}
+#models>div{min-width:0}
+#modelRows,#workerIndex,#workMix,#modelTasks,.method{grid-column:1/-1}
+#models h2{font-size:24px;margin-bottom:16px}
+#models>div>small{display:block;margin:10px 0 14px}
+.wide{overflow:auto;scrollbar-width:thin}
+#cross .wide,#projectBreakdown .wide{max-height:420px}
+.modelLine{display:grid;grid-template-columns:2fr repeat(8,1fr) 1.3fr;gap:8px;align-items:center;width:100%;min-width:980px;padding:15px 10px;text-align:right;border-top:1px solid var(--line)}
+.modelLine>span:first-child{text-align:left}
+.modelLine .modelTag{font-size:15px;color:var(--ink)}
+.tableHead{border:0;padding-block:8px;font-size:13px;color:var(--muted)}
+.na{color:var(--muted)}
+#models table{border-collapse:separate;border-spacing:3px;width:100%;font-size:14px;white-space:nowrap}
+#models th,#models td{padding:9px 11px;text-align:right;font-weight:400}
+#models td{border-radius:6px;background:color-mix(in srgb,var(--tone) var(--weight),rgb(196 210 255/.04))}
+#models tr>:first-child{text-align:left;color:var(--soft);position:sticky;left:0;background:var(--bg);transition:background-color 1.1s}
+#models thead th{position:sticky;top:0;background:var(--bg);z-index:1}
+#models th button:hover{color:var(--ink);text-decoration:underline}
+.ranked{max-height:480px;overflow:auto;scrollbar-width:thin;margin:0 -12px}
+.ranked button{width:100%;padding:12px;gap:15px;border-radius:12px}
+.ranked .face{width:40px}
+.ranked b{font-weight:600;margin-right:10px}
+.ranked .modelTag{margin-right:10px}
+.ranked .clip{color:var(--soft);font-size:14px}
+.ranked strong{font-weight:500;font-size:17px}
+.actionBar{display:grid;grid-template-columns:150px minmax(0,1fr) 70px;align-items:center;gap:16px;margin:14px 0}
+.actionBar>div{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden}
+.actionBar i:hover{filter:brightness(1.25)}
+.actionBar strong{text-align:right;font-weight:500}
+.distKey{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--soft);margin-bottom:20px}
+.distKey i{margin-right:8px}
+.method{color:var(--soft)}.method p{margin-top:12px;max-width:80ch}
+
+/* Usage */
+#usageQuota .limitHeading{font-size:27px;font-weight:500;letter-spacing:-.032em;margin-bottom:26px}
+#usageQuota .limitGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(26px,4vw,68px)}
+#usageQuota .weeklyLine b{font-size:18px;font-weight:600}
+#usageQuota .weeklyLine strong{font-size:38px;font-weight:400;letter-spacing:-.05em}
+.weekPace{font-size:17px;font-weight:600;margin-top:18px}
+.weekPace span{font-size:13px;font-weight:400;color:var(--muted)}
+.weekETA{color:var(--soft)}
+.weekChart{display:block;width:100%;height:auto;margin:14px 0 8px;color:var(--provider);font-size:9.5px}
+.weekChart text{fill:var(--muted)}
+.weekChart rect:hover{fill:currentColor;fill-opacity:.2}
+.limitDetail,.limitFoot{font-size:13px;color:var(--soft)}
+small.limitDetail{display:block;color:var(--muted)}
+.limitFoot{margin-top:24px;color:var(--muted);max-width:110ch}
+.weekRanges{display:flex;gap:2px;letter-spacing:0}
+.weekRanges button{font-size:14px;font-weight:500;padding:6px 14px;border-radius:16px;color:var(--soft)}
+.weekRanges button:hover{color:var(--ink)}
+.weekRanges [aria-pressed=true]{background:var(--lift);color:var(--ink)}
+#share{margin:76px 0}
+#shareCompare{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:clamp(26px,4vw,68px);align-items:center;margin-bottom:52px}
+.sharePie{text-align:center}
+#share .ring{width:clamp(150px,14vw,214px);margin-top:16px}
+#share .ring strong{font-size:clamp(26px,2.5vw,38px);font-weight:400}
+.shareLegend{max-height:290px;overflow:auto;scrollbar-width:thin}
+.shareRow{display:grid;grid-template-columns:minmax(0,1fr) 23% 23%;align-items:center;width:100%;padding:9px 10px;border-radius:8px}
+.shareLegend>div{color:var(--muted);font-size:13px}
+.shareRow>span+span{text-align:right}
+.shareRow b{font-weight:500}
+.shareRow small{display:inline-block;min-width:62px}
+.shareRow i{margin-right:11px}
+button.shareRow:hover,.shareRow[aria-pressed=true]{background:var(--raise)}
+#hourBars{display:flex;gap:3px;margin:8px 0 14px}
+#hourBars button{flex:1;min-width:0;text-align:center;border-radius:6px;padding-bottom:4px}
+#hourBars button>span{display:flex;flex-direction:column-reverse;gap:1px;height:168px;border-bottom:1px solid var(--line);margin-bottom:6px}
+#hourBars i{display:block;width:72%;margin:0 auto}
+#hourBars button:hover:not(:disabled),#hourBars [aria-pressed=true]{background:var(--lift)}
+#hourBars button:disabled{opacity:.35;cursor:default}
+.telehead{margin-bottom:26px}
+.graphs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(18px,2.6vw,42px)}
+.graph strong{display:block;font-size:clamp(28px,2.9vw,42px);font-weight:400;letter-spacing:-.05em;line-height:1.2}
+.graph svg{display:block;width:100%;height:58px;fill:var(--ink);opacity:.8;margin:8px 0 10px}
+.mix{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:20px;font-size:14px;color:var(--soft)}
+.mix b{color:var(--ink);font-weight:600}
+.mix i{background:var(--ink);margin-right:7px}
+.graph+.graph{border:0}
+#telemetry{margin-bottom:76px}
+#breakdown{margin-top:20px}#breakdown summary{color:var(--soft)}
+.ledger{overflow:auto;max-height:340px;margin-top:12px;scrollbar-width:thin}
+.usageRow{display:grid;grid-template-columns:2.4fr repeat(5,1fr);gap:8px;width:100%;min-width:560px;padding:10px;text-align:right;font-size:14px;border-top:1px solid var(--line)}
+.usageRow span:first-child{text-align:left}
+.projectTile{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.3fr);gap:4px 44px;align-items:center;width:100%;padding:20px 14px;margin:0;border-top:1px solid var(--line)}
+.projectTile:hover{background:var(--raise)}
+.projectTile b{font-size:18px;font-weight:600;letter-spacing:-.015em}
+.projectTile .lines{color:var(--soft);font-size:14px;grid-area:2/1}
+.projectTile .load{grid-area:1/2}
+.distribution{grid-area:2/2;font-size:14px;color:var(--soft)}
+.projectTile small{grid-area:1/3/3/4}
+
+/* Activity */
+#stream{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:clamp(32px,5vw,88px);align-items:start}
+.syncbar{color:var(--soft);font-size:14px;margin-bottom:16px;min-height:36px}
+.signal{display:flex;align-items:flex-start;gap:15px;width:calc(100% + 28px);margin:0 -14px;padding:16px 14px;border-radius:12px}
+.signal .row{flex-wrap:wrap;gap:2px 12px}
+.signal .badge{margin:0}
+.signal b{font-size:17px;font-weight:600}
+.count{color:var(--lamp);font-size:14px;font-weight:500}
+.signal strong{font-weight:500;color:var(--ink)}
+.signal .lines{color:var(--soft);margin-top:3px}
+.signal time{text-align:right;flex:none}
+#otherWork{margin-top:20px}
+#stream aside h2{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+#pulse{display:none}
+#pause{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;letter-spacing:0}
+#pause:hover{background:var(--lift)}
+#pause[aria-pressed=true]{color:var(--lamp)}
+#feed{max-height:78vh;overflow:auto;scrollbar-width:thin;margin:0 -14px}
+.event{display:flex;align-items:flex-start;gap:15px;width:100%;padding:14px;border-radius:12px}
+.event .face{width:40px}
+.event b{font-weight:600;font-size:16px}
+.event p{color:var(--soft);margin:1px 0 2px}
+.event .badge{display:none}
+.event .label{text-transform:capitalize}
+.new{animation:lit 2.2s ease-out}
+
+/* Shared pieces */
+#scope,#filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:26px}
+#scope{color:var(--soft)}
+#search{flex:1;min-width:220px}
+#offline{margin-bottom:26px;padding:13px 18px;border-radius:12px;background:#5b2333;color:#ffe3e1}
+dialog{width:min(720px,94vw);max-height:86vh;padding:0;border:0;border-radius:22px;background:var(--sheet);color:var(--ink);box-shadow:0 40px 120px rgb(4 8 28/.7);overflow-wrap:anywhere;scrollbar-width:thin}
+dialog::backdrop{background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(9px)}
+#close{position:sticky;float:right;top:16px;margin:16px;width:36px;height:36px;border-radius:50%;background:var(--lift);text-align:center;z-index:1}
+#details{padding:32px 34px 38px;color:var(--soft)}
+#details .row{gap:18px}
+#details .face{width:76px}
+#details .title{display:block;font-size:27px;color:var(--ink);letter-spacing:-.032em}
+#details h3{color:var(--ink);margin:26px 0 7px}
+#details .phases{grid-template-columns:1fr;gap:16px}
+.relations{max-height:180px;overflow:auto}
+.relations .badge,#details .relations .badge{margin:0 0 0 8px}
+.relations .link{white-space:normal;padding:5px 0}
+.history{padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.history time{display:block;margin-bottom:2px}
+.detailModel{padding:4px 0}
+#notices{position:fixed;right:22px;bottom:22px;z-index:9;display:grid;gap:10px;width:min(360px,90vw);max-height:60vh;overflow:auto}
+.toast{padding:16px 18px;border-radius:16px;background:var(--sheet);box-shadow:0 18px 60px rgb(4 8 28/.6)}
+.toast strong{color:var(--lamp)}
+
+@media(max-width:1240px){
+ #tabs{margin-left:18px;gap:16px}
+ #project{max-width:140px}
+ .micro{display:none}.sourceMeta{grid-column:2/4}
+ #rings{grid-template-columns:1fr 1fr}#rings>:last-child{grid-column:1/-1}
+ #shareCompare{grid-template-columns:1fr 1fr}.shareLegend{grid-column:1/-1}
+ .sharePie .ring{margin-inline:auto}
+}
+@media(max-width:1000px){
+ header .wrap{height:auto;flex-wrap:wrap;padding-top:16px;gap:8px}
+ #tabs{order:9;width:100%;margin:0;justify-content:space-between}
+ #home,#stream,#models{grid-template-columns:minmax(0,1fr)}
+ .graphs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .sourceGrid{grid-template-columns:1fr 1fr}
+ .sourceGrid button:nth-child(3){border-left:0}
+ .sourceGrid button:nth-child(n+3){border-top:1px solid var(--line)}
+ #ridge{min-height:calc(var(--sky) - 206px)}
+ #mast{min-height:calc(var(--sky) - 220px)}
+}
+@media(max-width:680px){
+ body,body[data-view=home]{--sky:clamp(560px,88svh,760px)}
+ body:not([data-view=home]){--sky:390px}
+ header .wrap{gap:8px 5px}
+ #live{margin:0 2px 0 auto;font-size:13px}
+ header .control{width:33px;height:33px}
+ #project{order:8;width:100%;max-width:none}
+ #tabs button{font-size:14px;padding:12px 0}
+ #ridge{grid-template:auto 1fr/1fr;min-height:calc(var(--sky) - 236px);padding-top:16px}
+ #quota{grid-area:1/1;width:100%}
+ #quota .limitGrid{grid-template-columns:repeat(3,1fr);gap:16px}
+ #quota .limitHeading{margin-bottom:8px}
+ #quota .weeklyLine{display:block}
+ #quota .weeklyLine span{display:block;font-size:12px}
+ #dateLabel,#station,#route{font-size:16px}
+ #mast{grid-template-columns:1fr auto;min-height:150px}
+ #mast>div:first-child{grid-column:1/-1}
+ #find{display:none}
+ .scenes{top:calc(var(--sky) - 275px)}
+ body:not([data-view=home]) .scenes{top:144px}
+ .sourceGrid button{grid-template-columns:22px auto 1fr;padding:15px 12px;gap:2px 9px}
+ .providerMark{width:20px}
+ .sourceMeta{font-size:13px;overflow:hidden;text-overflow:ellipsis}
+ #sources{margin-bottom:42px}
+ h2,.sectionTitle,#usageQuota .limitHeading{font-size:23px}
+ .watchRow{align-items:flex-start;gap:15px;flex-wrap:wrap}
+ .watchBody{flex-basis:calc(100% - 70px)}
+ .watchTask{white-space:normal}
+ .watchTime{display:flex;gap:10px;max-width:none;margin:-10px 0 0 67px;align-items:baseline;color:var(--muted);text-align:left}
+ #liveCrew{max-height:none}
+ .goal,.hero{padding:20px 18px}
+ .goalhead .score{display:none}
+ .goalhead .title,.hero .title{font-size:18px}
+ .phases{grid-template-columns:1fr;gap:18px}
+ .hero .face{width:48px}
+ .working .row{flex-wrap:wrap;gap:3px 10px}.working .grow{flex-basis:100%}
+ .metrics{grid-template-columns:1fr 1fr}
+ .metric:nth-child(3){border-left:0}.metric:nth-child(n+3){border-top:1px solid var(--line)}
+ .teamhead{padding:14px 18px;flex-wrap:wrap}.team .track{margin-inline:18px}
+ .lane{padding:6px 6px}.worker .label{font-size:12px}
+ #completed .teamhead,#quiet .teamhead{padding-left:14px}
+ #completed .team .track,#quiet .team .track{margin-left:14px}
+ #completed .lane,#quiet .lane{padding-left:0}
+ #rings,#usageQuota .limitGrid{grid-template-columns:minmax(0,1fr)}
+ .graphs{grid-template-columns:1fr 1fr}
+ #share{margin:56px 0}#share .ring{width:min(36vw,150px)}
+ .shareRow small{display:block}
+ #hourBars{gap:1px}#hourBars button>span{height:120px}
+ #hourBars button:nth-child(even) small{visibility:hidden}
+ #hourBars small{font-size:11px}
+ .projectTile{grid-template-columns:minmax(0,1fr);gap:8px;padding-inline:0}
+ .projectTile>*{grid-area:auto!important}
+ .actionBar{grid-template-columns:104px 1fr 48px;gap:9px}
+ #details{padding:24px 20px}
+ #details .face{width:56px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}#weather{display:none}}
+</style>
+</head>
+<body>
+<div id="place" aria-hidden="true"><div class="lake"></div><div class="vista"></div><div id="weather"></div></div>
+<header><div class="wrap row">
+<svg class="logo" viewBox="0 0 34 34" aria-hidden="true" fill="currentColor"><path d="M2 18 11.5 4.5 17.500 13l3-4L32 18Z"/><path d="M2 21h30l-11.500 6.500-3-3-6 5Z" opacity=".38"/></svg>
+<div class="brand">Agent Watch</div>
+<nav id="tabs" aria-label="Views"><button data-tab="home" aria-pressed="true">Overview</button><button data-tab="models">Models</button><button data-tab="crew">Crew</button><button data-tab="usage">Usage</button><button data-tab="stream">Activity</button></nav>
+<select id="project" aria-label="Project"><option>All projects</option></select>
+<div id="projectRail"></div><div class="grow"></div><div id="live">Syncing</div>
+<button class="control" id="snow" aria-label="Falling snow" title="Toggle falling snow">❄</button>
+<button class="control" id="sound" aria-label="Completion sound" aria-pressed="false"></button>
+<button class="control" id="filter" aria-label="Filters" aria-expanded="false"></button>
+</div></header>
+<main class="wrap">
+<div class="scenes"><button id="scene" title="Next photograph" aria-label="Next photograph"></button><button id="rotate" aria-label="Rotate photographs"></button></div>
+<div id="mast"><div><div id="route">All projects</div><h1 id="pageTitle">Overview</h1></div><div id="activeLine"></div><button id="find" aria-label="Search and filters">Search <kbd>/</kbd></button></div>
+<div id="scope" hidden></div>
+<div id="offline" hidden role="alert"></div>
+<div id="filters" hidden>
+<input id="search" type="search" placeholder="Search tasks, agents or files  / " aria-label="Search">
+<select id="provider" aria-label="Provider"><option value="">All providers</option><option>Codex</option><option>Gemini</option><option>Claude</option><option>Muse</option></select>
+<select id="role" aria-label="Role"><option value="">All roles</option></select>
+<button class="control" id="reset">Reset filters</button>
+</div>
+<section id="ridge">
+<div id="skyClock"><div id="dateLabel"></div><div id="localClock"></div><div id="station"></div></div>
+<div id="quota">Reading weekly limits…</div>
+</section>
+<div id="summaryLine"></div>
+<section id="observatory" aria-label="Model analytics">
+<div id="sources"></div><div class="lensHead"><div><h2>Model activity</h2><small id="windowScope"></small></div>
+<div class="lensControls">
+<select id="metric" aria-label="Compare models by">
+<option value="finishes">Completions</option><option value="calls">Tool calls</option><option value="commands">Commands</option>
+<option value="output">Output tokens</option><option value="fresh">Fresh input</option><option value="cached">Cache reads</option>
+<option value="checks">Check commands</option><option value="builds">Build commands</option><option value="edits">File edits</option><option value="images">Images</option></select>
+<select id="range" aria-label="Model time window"><option value="300">5 min</option><option value="3600">1 hour</option><option value="21600">6 hours</option><option value="86400" selected>24 hours</option><option value="0">All recorded</option></select>
+<button id="expandModels" class="link" data-tab="models">Explore ↗</button></div></div>
+<div id="lensFilter"></div><div id="rings"></div>
+<div id="models" class="view" hidden>
+<div id="modelRows"></div><div id="workerIndex"></div><div id="workMix"></div><div id="cross"></div><div id="commandBreakdown"></div><div id="projectBreakdown"></div><div id="toolBreakdown"></div>
+<div id="modelTasks"></div>
+<details class="method"><summary>How to read these numbers</summary>
+<p>Completions include Codex turns, final Gemini and Claude responses, and successful commands and completed Muse steps. Desktop tool records count as calls only. Worker counts include sessions with no completion. Local records only. Cloud chats are outside coverage.</p>
+<p>All recorded includes available local history and saved totals. Topics are estimated from published replies. Gemini and Claude show model tool requests, not shell exit codes. Input includes cache reads. Provider accounting differs and these counts cannot measure quota. A missing model stays unreported.</p>
+<p>Fresh input excludes cache reads. Tokens arrive in batches. Command exits and tool submissions are separate counters. Tool groups use the first recognized tool in each call. Command types are estimates from command names. Each command gets one category, even when it runs several steps. A nonzero exit can be expected. Time charts cover the last 24 hours. All recorded uses saved totals.</p></details></div>
+</section>
+<div id="home" class="view">
+<div><div class="watchHead"><h2>Live crew <span id="onDuty"></span></h2><button data-tab="crew" class="link">Open crew ↗</button></div><div id="liveCrew"></div><h2 class="sectionTitle">Current goals <button class="link" data-tab="models">Model analytics ↗</button></h2>
+<section id="goals" aria-label="Goals"></section><div id="otherWork"></div></div>
+<div><h2 class="sectionTitle">Recently finished <button class="link" data-tab="stream">Activity ↗</button></h2><div id="deliveries"></div></div>
+</div>
+<div id="usage" class="view" hidden><div id="usageQuota"></div><section id="share" aria-label="Project usage">
+<div class="shareHeader"><div><h2>Usage by project</h2><small id="shareCaption"></small></div>
+<div class="shareControls">
+<select id="shareProvider" aria-label="Project chart provider"><option>Codex</option><option value="">All providers</option><option>Gemini</option><option>Claude</option><option>Muse</option></select>
+<select id="shareMetric" aria-label="Project usage metric"><option value="new">Fresh input + output</option><option value="total">Tokens including cache</option><option value="fresh">Fresh input</option><option value="cached">Cache reads</option><option value="output">Output tokens</option><option value="calls">Tool calls</option><option value="commands">Commands</option><option value="finishes">Completions</option></select>
+<select id="shareLive" aria-label="Live comparison window"><option value="300">Live · 5 min</option><option value="900">Live · 15 min</option><option value="3600">Live · 1 hour</option></select>
+<select id="shareRange" aria-label="Project history window"><option value="18000">Last 5 hours</option><option value="86400">Last 24 hours</option><option value="day">Selected day</option><option value="week">Last 7 days</option><option value="all">All recorded</option></select>
+</div></div>
+<div id="shareCompare"></div>
+<div class="shareHeader"><h3>Hourly activity</h3><div class="shareControls"><button id="hourReset" class="link" hidden>Clear hour ×</button><select id="shareDay" aria-label="Activity date"><option value="recent">Recent 24 hours</option><option value="">Today</option></select></div></div>
+<div id="hourBars"></div>
+<small id="shareHint"></small>
+</section>
+<section id="telemetry" class="panel">
+<div class="row telehead"><b class="grow">Throughput</b>
+<select id="period" aria-label="Usage window"><option value="60">Last minute</option><option value="300" selected>Last 5 minutes</option><option value="3600">Last hour</option><option value="86400">Last 24 hours</option></select></div>
+<div id="charts"></div>
+<details id="breakdown"><summary>Usage by project and agent</summary><div id="leaders"></div></details>
+</section>
+<section id="portfolio" aria-label="Projects"></section>
+</div>
+<div id="crew" class="view" hidden><div class="row crewIntro"><h2 class="grow">Assignments</h2><label><input id="hideDone" type="checkbox"> Hide finished workers in active tasks</label></div>
+<nav class="metrics" id="metrics" aria-label="Filter by status"></nav>
+<div class="crewShell"><div style="min-width:0"><article id="board"></article>
+<details id="archives" hidden><summary>Previous goals · last recorded snapshots</summary><div id="archiveList"></div></details></div>
+</div></div>
+<div id="stream" class="view" hidden><section id="nowPlaying" aria-label="Current activity">
+<div class="row syncbar"><span class="grow" id="sync">Connecting…</span><button id="unfilter" class="link" hidden>Show all activity</button><button id="refresh" class="link">Refresh</button></div>
+<div id="signals"></div></section>
+<aside class="panel"><h2><span id="pulse"></span>Live activity<span class="grow"></span><select id="eventKind" aria-label="Activity type"><option value="">All events</option><option value="progress">Progress</option><option value="finished">Completions</option><option value="files">Files &amp; images</option><option value="issues">Errors &amp; stops</option></select><button id="pause"></button></h2><div id="feed"></div></aside>
+</div></main>
+<div id="notices" role="status"></div>
+<dialog id="modal" aria-label="Agent details"><button id="close" aria-label="Close">✕</button><div id="details"></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const paths={
+ home:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ models:'M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8Z',
+ crew:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7M18 15q4 1 4 6',
+ usage:'M4 21v-7m5 7V3m6 18V9m6 12V6',
+ stream:'M2 12h5l3-9 4 18 3-9h5',
+ bolt:'M14 2 4 14h7l-1 8 10-13h-7z',
+ check:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M7.5 12l3 3 6-6',
+ moon:'M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z',
+ clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+ pulse:'M2 12h5l3-9 4 18 3-9h5',
+ pause:'M8 5v14M16 5v14',play:'M6 4v16l14-8z',
+ filter:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zm6 10h4v4h-4z',
+ mute:'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
+ sound:'M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 5q6 7 0 14',
+ tool:'M14 4a6 6 0 0 0-2 7L3 20l2 2 9-9a6 6 0 0 0 7-8l-4 4-3-3 3-3z',
+ cmd:'M4 6l6 6-6 6m9 0h7', file:'M5 3h9l5 5v13H5zM14 3v6h5',
+ close:'M6 6l12 12M18 6 6 18'
+};
+function icon(k,cls=''){return '<svg aria-hidden="true" class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const cast=['Goku','Chito','Levi Ackerman','Yuuri','Vegeta','Mikasa Ackerman','Piccolo','Armin Arlert','Bulma'];
+cast.push(...'Krillin,Android 18,Future Trunks,Master Roshi,Frieza,Cell,Majin Buu,Beerus,Whis,Chi-Chi,Yamcha,Tien Shinhan,Chiaotzu,Videl,Android 17,Broly,Mr. Satan,Shenron,Dende,King Kai,Gohan,Goten,Pan,Nappa,Raditz'.split(','));
+cast.push(...'Naruto Uzumaki,Sasuke Uchiha,Sakura Haruno,Kakashi Hatake,Hinata Hyuga,Rock Lee,Gaara,Neji Hyuga,Shikamaru Nara,Ino Yamanaka,Tsunade,Jiraiya,Orochimaru,Itachi Uchiha,Kisame Hoshigaki,Minato Namikaze,Kushina Uzumaki,Obito Uchiha,Madara Uchiha,Pain,Temari,Kankuro,Deidara,Konan,Shino Aburame'.split(','));
+cast.push(...'Ichigo Kurosaki,Rukia Kuchiki,Orihime Inoue,Uryu Ishida,Yasutora Sado,Renji Abarai,Byakuya Kuchiki,Toshiro Hitsugaya,Rangiku Matsumoto,Kenpachi Zaraki,Kisuke Urahara,Yoruichi Shihoin,Soifon,Sosuke Aizen,Gin Ichimaru,Edward Elric,Alphonse Elric,Winry Rockbell,Roy Mustang,Riza Hawkeye,Alex Louis Armstrong,Maes Hughes,King Bradley,Scar,Greed'.split(','));
+cast.push(...'Eren Yeager,Hange Zoe,Erwin Smith,Sasha Braus,Jean Kirstein,Connie Springer,Reiner Braun,Annie Leonhart,Historia Reiss,Zeke Yeager,Tanjiro Kamado,Nezuko Kamado,Zenitsu Agatsuma,Inosuke Hashibira,Giyu Tomioka,Shinobu Kocho,Kyojuro Rengoku,Tengen Uzui,Mitsuri Kanroji,Muichiro Tokito,Gyomei Himejima,Sanemi Shinazugawa,Obanai Iguro,Muzan Kibutsuji,Akaza'.split(','));
+cast.push(...'Yuji Itadori,Megumi Fushiguro,Nobara Kugisaki,Satoru Gojo,Ryomen Sukuna,Maki Zenin,Toge Inumaki,Panda,Yuta Okkotsu,Kento Nanami,Izuku Midoriya,Katsuki Bakugo,Ochaco Uraraka,Shoto Todoroki,All Might,Tsuyu Asui,Tenya Iida,Eijiro Kirishima,Denki Kaminari,Fumikage Tokoyami,Hawks,Endeavor,Shota Aizawa,Himiko Toga,Tomura Shigaraki'.split(','));
+// cast.jpg is a 40 by 32 sheet of 84 by 124 MyAnimeList thumbnails.
+// Each entry gives display name, series and source character ID in image order.
+const originalCount=cast.length;
+const guestCast=[
+["Lelouch Lamperouge", "Code Geass: Hangyaku no Lelouch R2", 417],
+["Monkey D. Luffy", "One Piece", 40],
+["L Lawliet", "Death Note", 71],
+["Roronoa Zoro", "One Piece", 62],
+["Killua Zoldyck", "Hunter x Hunter (2011)", 27],
+["Rintarou Okabe", "Steins;Gate", 35252],
+["Light Yagami", "Death Note", 80],
+["Guts", "Kenpuu Denki Berserk", 422],
+["Gintoki Sakata", "Gintama", 672],
+["Kurisu Makise", "Steins;Gate", 34470],
+["Ken Kaneki", "Tokyo Ghoul", 87275],
+["Spike Spiegel", "Cowboy Bebop", 1],
+["Rem", "Re:Zero kara Hajimeru Isekai Seikatsu", 118763],
+["Saitama", "One Punch Man", 73935],
+["Joseph Joestar", "JoJo no Kimyou na Bouken (TV)", 6356],
+["Arataka Reigen", "Mob Psycho 100", 109931],
+["Hitagi Senjougahara", "Bakemonogatari", 22037],
+["Kazuto Kirigaya", "Sword Art Online", 36765],
+["Mai Sakurajima", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 118739],
+["Yato", "Noragami", 84677],
+["Zero Two", "Darling in the FranXX", 155679],
+["Thorfinn", "Vinland Saga", 10138],
+["Osamu Dazai", "Bungou Stray Dogs 3rd Season", 125056],
+["Hisoka Morow", "Hunter x Hunter (2011)", 31],
+["Kamina", "Tengen Toppa Gurren Lagann", 2075],
+["Sanji", "One Piece", 305],
+["Frieren", "Sousou no Frieren", 184947],
+["Shinobu Oshino", "Bakemonogatari", 23602],
+["Taiga Aisaka", "Toradora!", 12064],
+["Asuka Langley Souryuu", "Shinseiki Evangelion", 94],
+["Koyomi Araragi", "Bakemonogatari", 22036],
+["Subaru Natsuki", "Re:Zero kara Hajimeru Isekai Seikatsu", 118735],
+["Askeladd", "Vinland Saga", 13020],
+["Asuna Yuuki", "Sword Art Online", 36828],
+["Alucard", "Hellsing Ultimate", 601],
+["C.C.", "Code Geass: Hangyaku no Lelouch R2", 1111],
+["Shigeo Kageyama", "Mob Psycho 100", 109929],
+["Joutarou Kuujou", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 4003],
+["Kurapika", "Hunter x Hunter (2011)", 28],
+["Kaori Miyazono", "Shigatsu wa Kimi no Uso", 69411],
+["Emilia", "Re:Zero kara Hajimeru Isekai Seikatsu", 118737],
+["Rimuru Tempest", "Tensei shitara Slime Datta Ken", 131549],
+["Senkuu Ishigami", "Dr. Stone", 148984],
+["Nico Robin", "One Piece", 61],
+["Denji", "Chainsaw Man", 170732],
+["Power", "Chainsaw Man", 170733],
+["Gon Freecss", "Hunter x Hunter (2011)", 30],
+["Rei Ayanami", "Shinseiki Evangelion", 86],
+["Natsu Dragneel", "Fairy Tail", 5187],
+["Miku Nakano", "5-toubun no Hanayome", 160603],
+["Trafalgar Law", "One Piece", 13767],
+["Shinji Ikari", "Shinseiki Evangelion", 89],
+["Koro-sensei", "Ansatsu Kyoushitsu", 65643],
+["Shouyou Hinata", "Haikyuu!!", 64769],
+["Erza Scarlet", "Fairy Tail", 5189],
+["Misato Katsuragi", "Shinseiki Evangelion", 1259],
+["Meruem", "Hunter x Hunter (2011)", 23277],
+["Makima", "Chainsaw Man", 170734],
+["Simon", "Tengen Toppa Gurren Lagann", 2257],
+["Tony Tony Chopper", "One Piece", 309],
+["Sakuta Azusagawa", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 118733],
+["Souma Yukihira", "Shokugeki no Souma: Ni no Sara", 75216],
+["Nami", "One Piece", 723],
+["Ginko", "Mushishi", 425],
+["Shouko Nishimiya", "Koe no Katachi", 80243],
+["Dio Brando", "JoJo no Kimyou na Bouken (TV)", 4004],
+["Lain Iwakura", "Serial Experiments Lain", 2219],
+["Karma Akabane", "Ansatsu Kyoushitsu", 71933],
+["Griffith", "Kenpuu Denki Berserk", 424],
+["Haruhi Suzumiya", "Suzumiya Haruhi no Yuuutsu", 251],
+["Yami Sukehiro", "Black Clover", 127764],
+["Nino Nakano", "5-toubun no Hanayome", 161472],
+["Asta", "Black Clover", 124731],
+["Anya Forger", "Spy x Family", 170256],
+["Mugen", "Samurai Champloo", 390],
+["Sora", "No Game No Life", 82523],
+["Usopp", "One Piece", 724],
+["Tobio Kageyama", "Haikyuu!!", 64771],
+["Shiro", "No Game No Life", 82525],
+["Yoshikage Kira", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 12055],
+["Kanade Tachibana", "Angel Beats!", 22369],
+["Juuzou Suzuya", "Tokyo Ghoul", 104437],
+["Lucy", "Elfen Lied", 738],
+["Rin Okumura", "Ao no Exorcist", 24482],
+["Tooru Oikawa", "Haikyuu!!", 71611],
+["Kagura", "Gintama", 674],
+["Mayuri Shiina", "Steins;Gate", 35253],
+["Ryuk", "Death Note", 75],
+["Yuu Nishinoya", "Haikyuu!!", 67327],
+["Akame", "Akame ga Kill!", 63351],
+["Shouya Ishida", "Koe no Katachi", 80491],
+["Esdeath", "Akame ga Kill!", 65239],
+["Death the Kid", "Soul Eater", 8455],
+["Yor Forger", "Spy x Family", 170329],
+["Touka Kirishima", "Tokyo Ghoul", 87277],
+["Reze", "Chainsaw Man", 174751],
+["Ban", "Nanatsu no Taizai", 77605],
+["Portgas D. Ace", "One Piece", 2072],
+["Rudeus Greyrat", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111245],
+["Tsubasa Hanekawa", "Bakemonogatari", 22055],
+["Brook", "One Piece", 5627],
+["Jousuke Higashikata", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 13085],
+["Kenma Kozume", "Haikyuu!!", 71267],
+["Chrollo Lucilfer", "Hunter x Hunter (2011)", 58],
+["Aki Hayakawa", "Chainsaw Man", 170735],
+["Kyon", "Suzumiya Haruhi no Yuuutsu", 252],
+["Roxy Migurdia", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111341],
+["Shinya Kougami", "Psycho-Pass", 68315],
+["Kei Tsukishima", "Haikyuu!!", 67329],
+["Chuuya Nakahara", "Bungou Stray Dogs 3rd Season", 132959],
+["Shougo Makishima", "Psycho-Pass", 69725],
+["Faye Valentine", "Cowboy Bebop", 2],
+["Tetsuya Kuroko", "Kuroko no Basket", 18769],
+["Kaworu Nagisa", "Shinseiki Evangelion", 1261],
+["Meliodas", "Nanatsu no Taizai", 72921],
+["Daiki Aomine", "Kuroko no Basket", 36820],
+["Yuki Nagato", "Suzumiya Haruhi no Yuuutsu", 249],
+["Kotarou Katsura", "Gintama", 1533],
+["Kousei Arima", "Shigatsu wa Kimi no Uso", 69407],
+["Ranpo Edogawa", "Bungou Stray Dogs 3rd Season", 132504],
+["Toushirou Hijikata", "Gintama", 2650],
+["Lucy Heartfilia", "Fairy Tail", 5186],
+["Nagisa Shiota", "Ansatsu Kyoushitsu", 65645],
+["Itsuki Nakano", "5-toubun no Hanayome", 161471],
+["Ray", "Yakusoku no Neverland", 144919],
+["Giorno Giovanna", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 10529],
+["Garou", "One Punch Man", 112889],
+["Rohan Kishibe", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 12659],
+["Leorio Paladiknight", "Hunter x Hunter (2011)", 29],
+["Mitsuha Miyamizu", "Kimi no Na wa.", 137467],
+["Gray Fullbuster", "Fairy Tail", 4839],
+["Keima Katsuragi", "Kami nomi zo Shiru Sekai", 13468],
+["Koutarou Bokuto", "Haikyuu!! Second Season", 101165],
+["Misa Amane", "Death Note", 835],
+["Mayoi Hachikuji", "Bakemonogatari", 22052],
+["Bruno Bucciarati", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 13045],
+["Eris Boreas Greyrat", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111335],
+["Tetsurou Kuroo", "Haikyuu!!", 71269],
+["Franky", "One Piece", 64],
+["Charlotte Katakuri", "One Piece", 150775],
+["Shanks", "One Piece", 727],
+["Seijuurou Akashi", "Kuroko no Basket", 42038],
+["Akane Tsunemori", "Psycho-Pass", 68583],
+["Loid Forger", "Spy x Family", 170258],
+["Sougo Okita", "Gintama", 2282],
+["Edward Wong Hau Pepelu Tivrusky IV", "Cowboy Bebop", 16],
+["Yoko Littner", "Tengen Toppa Gurren Lagann", 2063],
+["Maka Albarn", "Soul Eater", 8439],
+["Norman", "Yakusoku no Neverland", 144916],
+["Kallen Stadtfeld", "Code Geass: Hangyaku no Lelouch R2", 558],
+["Fern", "Sousou no Frieren", 188176],
+["Yotsuba Nakano", "5-toubun no Hanayome", 161469],
+["Ryuuji Takasu", "Toradora!", 12295],
+["Tsunayoshi Sawada", "Katekyou Hitman Reborn!", 670],
+["Noriaki Kakyouin", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 8945],
+["Genos", "One Punch Man", 73979],
+["Soul Evans", "Soul Eater", 8456],
+["Jin", "Samurai Champloo", 391],
+["Koushi Sugawara", "Haikyuu!!", 67321],
+["Shinichi Izumi", "Kiseijuu: Sei no Kakuritsu", 12323],
+["Bojji", "Ousama Ranking", 195339],
+["Jean Pierre Polnareff", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 4368],
+["Erina Nakiri", "Shokugeki no Souma: Ni no Sara", 75284],
+["Nadeko Sengoku", "Bakemonogatari", 22050],
+["Himmel", "Sousou no Frieren", 186854],
+["Jibril", "No Game No Life", 97761],
+["Crona", "Soul Eater", 11919],
+["Suruga Kanbaru", "Bakemonogatari", 22054],
+["Beatrice", "Re:Zero kara Hajimeru Isekai Seikatsu", 118767],
+["Casca", "Kenpuu Denki Berserk", 423],
+["Kyouya Hibari", "Katekyou Hitman Reborn!", 1858],
+["Ichigo", "Darling in the FranXX", 155680],
+["Ryuunosuke Akutagawa", "Bungou Stray Dogs 3rd Season", 132571],
+["Kobeni Higashiyama", "Chainsaw Man", 174749],
+["Edward Newgate", "One Piece", 2751],
+["Rio Futaba", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 163452],
+["Migi", "Kiseijuu: Sei no Kakuritsu", 13773],
+["Isaac Netero", "Hunter x Hunter (2011)", 14489],
+["Donquixote Doflamingo", "One Piece", 2754],
+["Emma", "Yakusoku no Neverland", 144337],
+["Black☆Star", "Soul Eater", 8464],
+["Gen Asagiri", "Dr. Stone", 153843],
+["Meguru Bachira", "Blue Lock", 178716],
+["Yoichi Isagi", "Blue Lock", 177491],
+["Robert E. O. Speedwagon", "JoJo no Kimyou na Bouken (TV)", 21938],
+["Jinbe", "One Piece", 18938],
+["Yukine", "Noragami", 84681],
+["Happy", "Fairy Tail", 5188],
+["Suzaku Kururugi", "Code Geass: Hangyaku no Lelouch R2", 559],
+["Tatsumaki", "One Punch Man", 81929],
+["Noelle Silva", "Black Clover", 127141],
+["Mine", "Akame ga Kill!", 65229],
+["Ryouta Kise", "Kuroko no Basket", 21332],
+["Guido Mista", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 13084],
+["Stark", "Sousou no Frieren", 188177],
+["Minori Kushieda", "Toradora!", 12305],
+["Neferpitou", "Hunter x Hunter (2011)", 12300],
+["Twelve", "Zankyou no Terror", 103653],
+["Ichika Nakano", "5-toubun no Hanayome", 161470],
+["Seishirou Nagi", "Blue Lock", 178722],
+["Seras Victoria", "Hellsing Ultimate", 624],
+["Boa Hancock", "One Piece", 16342],
+["Pochita", "Chainsaw Man", 174750],
+["Nate River", "Death Note", 464],
+["Juvia Lockser", "Fairy Tail", 9719],
+["Sylphiette", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111337],
+["Satoru Fujinuma", "Boku dake ga Inai Machi", 98737],
+["Franken Stein", "Soul Eater", 8446],
+["Meme Oshino", "Bakemonogatari", 22552],
+["Jonathan Joestar", "JoJo no Kimyou na Bouken (TV)", 8087],
+["Donquixote Rosinante", "One Piece", 113609],
+["Shinsuke Takasugi", "Gintama", 2948],
+["Mumen Rider", "One Punch Man", 81935],
+["Suzuha Amane", "Steins;Gate", 35255],
+["Mihael Keehl", "Death Note", 463],
+["Uta", "Tokyo Ghoul", 93343],
+["Feitan Portor", "Hunter x Hunter (2011)", 3195],
+["Yuuko Aioi", "Nichijou", 10418],
+["Yuri Nakamura", "Angel Beats!", 22370],
+["Taki Tachibana", "Kimi no Na wa.", 136805],
+["Taizou Hasegawa", "Gintama", 3760],
+["Diablo", "Tensei shitara Slime Datta Ken", 131941],
+["Ram", "Re:Zero kara Hajimeru Isekai Seikatsu", 118765],
+["Yui", "Angel Beats!", 24515],
+["Ami Kawashima", "Toradora!", 13725],
+["Himeno", "Chainsaw Man", 170765],
+["Mereoleona Vermillion", "Black Clover", 151247],
+["Angel Devil", "Chainsaw Man", 174744],
+["Reki", "Haibane Renmei", 1996],
+["Hiyori Iki", "Noragami", 84679],
+["Milim Nava", "Tensei shitara Slime Datta Ken", 131936],
+["Tsukuyo", "Gintama", 18823],
+["Yuzuru Otonashi", "Angel Beats!", 24502],
+["Taiga Kagami", "Kuroko no Basket", 18770],
+["Jellal Fernandes", "Fairy Tail", 22751],
+["Fubuki", "One Punch Man", 81931],
+["Nine", "Zankyou no Terror", 103651],
+["Sakamoto", "Nichijou", 41069],
+["Atsushi Nakajima", "Bungou Stray Dogs 3rd Season", 125055],
+["Nia Teppelin", "Tengen Toppa Gurren Lagann", 2761],
+["Kayo Hinazuki", "Boku dake ga Inai Machi", 126756],
+["Thorkell", "Vinland Saga", 17440],
+["Keiji Akaashi", "Haikyuu!! Second Season", 108343],
+["Gajeel Redfox", "Fairy Tail", 16893],
+["Tatsumi", "Akame ga Kill!", 64749],
+["Hayato Gokudera", "Katekyou Hitman Reborn!", 1535],
+["Alice Nakiri", "Shokugeki no Souma: Ni no Sara", 89339],
+["Felix Argyle", "Re:Zero kara Hajimeru Isekai Seikatsu", 118777],
+["Hideyoshi Nagachika", "Tokyo Ghoul", 103415],
+["Okuyasu Nijimura", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 28991],
+["Haku", "Sen to Chihiro no Kamikakushi", 385],
+["Shuu Tsukiyama", "Tokyo Ghoul", 104059],
+["Kaede Azusagawa", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 151021],
+["Megumi Tadokoro", "Shokugeki no Souma: Ni no Sara", 76026],
+["Narancia Ghirga", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 11895],
+["Yuzuru Nishimiya", "Koe no Katachi", 97581],
+["Viral", "Tengen Toppa Gurren Lagann", 2378],
+["Pen Pen", "Shinseiki Evangelion", 1892],
+["Ryuunosuke Tanaka", "Haikyuu!!", 67325],
+["Ein", "Cowboy Bebop", 4],
+["Bishamon", "Noragami", 93711],
+["Hiro", "Darling in the FranXX", 155678],
+["Lubbock", "Akame ga Kill!", 65231],
+["Kite", "Hunter x Hunter (2011)", 20594],
+["Jet Black", "Cowboy Bebop", 3],
+["T.K.", "Angel Beats!", 24509],
+["Fyodor Dostoevsky", "Bungou Stray Dogs 3rd Season", 132964],
+["Yuno", "Black Clover", 124732],
+["Integra Fairbrook Wingates Hellsing", "Hellsing Ultimate", 603],
+["King", "Nanatsu no Taizai", 83801],
+["Laxus Dreyar", "Fairy Tail", 8294],
+["Shintarou Midorima", "Kuroko no Basket", 22253],
+["Mephisto Pheles", "Ao no Exorcist", 30432],
+["Hakase Shinonome", "Nichijou", 41055],
+["Yamato", "One Piece", 184114],
+["Leone", "Akame ga Kill!", 65227],
+["Luck Voltia", "Black Clover", 127886],
+["Chihiro Ogino", "Sen to Chihiro no Kamikakushi", 384],
+["Illumi Zoldyck", "Hunter x Hunter (2011)", 57],
+["Zeref", "Fairy Tail", 37720],
+["Nero", "Black Clover", 166026],
+["Chelsea", "Akame ga Kill!", 65237],
+["Bentham", "One Piece", 4875],
+["Reborn", "Katekyou Hitman Reborn!", 671],
+["Caesar Anthonio Zeppeli", "JoJo no Kimyou na Bouken (TV)", 21959],
+["Alexander Anderson", "Hellsing Ultimate", 606],
+["Tadashi Yamaguchi", "Haikyuu!!", 71609],
+["Ekubo", "Mob Psycho 100", 125034],
+["Kaonashi", "Sen to Chihiro no Kamikakushi", 8298],
+["Takeshi Yamamoto", "Katekyou Hitman Reborn!", 1556],
+["Shinpachi Shimura", "Gintama", 673],
+["Dracule Mihawk", "One Piece", 2064],
+["Julius Novachrono", "Black Clover", 136804],
+["Mukuro Rokudou", "Katekyou Hitman Reborn!", 1853],
+["Kamui", "Gintama", 12946],
+["Wendy Marvell", "Fairy Tail", 28886],
+["Itaru Hashida", "Steins;Gate", 35258],
+["Ruka Urushibara", "Steins;Gate", 30919],
+["Sabo", "One Piece", 32893],
+["Nano Shinonome", "Nichijou", 10422],
+["Kishou  Arima", "Tokyo Ghoul", 111767],
+["Tsubaki Sawabe", "Shigatsu wa Kimi no Uso", 69409],
+["Masami Iwasawa", "Angel Beats!", 24512],
+["Gendou Ikari", "Shinseiki Evangelion", 1257],
+["Übel", "Sousou no Frieren", 206725],
+["Judeau", "Kenpuu Denki Berserk", 454],
+["Eto", "Tokyo Ghoul", 112997],
+["Tomoe Koga", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 163451],
+["Mio Naganohara", "Nichijou", 40081],
+["Karen Araragi", "Bakemonogatari", 24194],
+["Canute", "Vinland Saga", 17438],
+["Kishibe ", "Chainsaw Man", 174748],
+["Phil", "Yakusoku no Neverland", 150888],
+["Petelgeuse Romanée-Conti", "Re:Zero kara Hajimeru Isekai Seikatsu", 141521],
+["Shuna", "Tensei shitara Slime Datta Ken", 131943],
+["Excalibur", "Soul Eater", 13046],
+["Mikuru Asahina", "Suzumiya Haruhi no Yuuutsu", 253],
+["Mirajane Strauss", "Fairy Tail", 5190],
+["Thors", "Vinland Saga", 13021],
+["Hawk", "Nanatsu no Taizai", 86683],
+["Shion", "Tensei shitara Slime Datta Ken", 131937],
+["Atsushi Murasakibara", "Kuroko no Basket", 36976],
+["Rize Kamishiro", "Tokyo Ghoul", 103409],
+["Otto Suwen", "Re:Zero kara Hajimeru Isekai Seikatsu", 141438],
+["Veldora Tempest", "Tensei shitara Slime Datta Ken", 131932],
+["Perona", "One Piece", 7467],
+["Speed-o'-Sound Sonic", "One Punch Man", 74167],
+["Carrot", "One Piece", 140169],
+["Mavis Vermillion", "Fairy Tail", 50163],
+["Suguha Kirigaya", "Sword Art Online", 36831],
+["Buggy", "One Piece", 725],
+["Gowther", "Nanatsu no Taizai", 95977],
+["Akiko Yosano", "Bungou Stray Dogs 3rd Season", 132505],
+["Nobuchika Ginoza", "Psycho-Pass", 69057],
+["Mai Minakami", "Nichijou", 10421],
+["Alluka Zoldyck", "Hunter x Hunter (2011)", 52425],
+["Ryouji Kaji", "Shinseiki Evangelion", 1260],
+["Yukio Okumura", "Ao no Exorcist", 24734],
+["Diavolo", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 27155],
+["Tsukihi Araragi", "Bakemonogatari", 24195],
+["Kouichi Hirose", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 24496],
+["Shouko Makinohara", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 149616],
+["Charmy Pappitson", "Black Clover", 143724],
+["Kofuku", "Noragami", 92851],
+["Crocodile", "One Piece", 2749],
+["Diane", "Nanatsu no Taizai", 74653],
+["Suika", "Dr. Stone", 155435],
+["Komugi", "Hunter x Hunter (2011)", 14313],
+["Rakka", "Haibane Renmei", 1995],
+["Beam", "Chainsaw Man", 174745],
+["Elizabeth Liones", "Nanatsu no Taizai", 72923],
+["Bartholomew Kuma", "One Piece", 7453],
+["Elucia de Lute Ima", "Kami nomi zo Shiru Sekai", 14015],
+["Hideki Hinata", "Angel Beats!", 24503],
+["Bulat", "Akame ga Kill!", 65235],
+["Rin Itoshi", "Blue Lock", 188026],
+["Doppo Kunikida", "Bungou Stray Dogs 3rd Season", 132503],
+["Zora Ideale", "Black Clover", 156018],
+["Ging Freecss", "Hunter x Hunter (2011)", 26],
+["Touta Matsuda", "Death Note", 1906],
+["Ayato Kirishima", "Tokyo Ghoul", 105231],
+["Asahi Azumane", "Haikyuu!!", 67333],
+["Kyouka Izumi", "Bungou Stray Dogs 3rd Season", 132573],
+["Fuutarou Uesugi", "5-toubun no Hanayome", 159332],
+["Jeremiah Gottwald", "Code Geass: Hangyaku no Lelouch R2", 1113],
+["Benimaru", "Tensei shitara Slime Datta Ken", 131944],
+["Lambo", "Katekyou Hitman Reborn!", 1859],
+["Kozuki Oden", "One Piece", 166944],
+["Hyouma Chigiri", "Blue Lock", 178712],
+["Leone Abbacchio", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 17525],
+["Bond Forger", "Spy x Family", 203871],
+["Chrome", "Dr. Stone", 153528],
+["Elizabeth", "Gintama", 2946],
+["Fuu Kasumi", "Samurai Champloo", 392],
+["Sachiko Fujinuma", "Boku dake ga Inai Machi", 130214],
+["Teru Mikami", "Death Note", 1904],
+["Shinigami", "Soul Eater", 8457],
+["Teruki Hanazawa", "Mob Psycho 100", 124795],
+["Shouei Barou", "Blue Lock", 178723],
+["Shizuku Murasaki", "Hunter x Hunter (2011)", 5833],
+["Nacht Faust", "Black Clover", 191609],
+["Satoshi Isshiki", "Shokugeki no Souma: Ni no Sara", 78475],
+["Kittan Bachika", "Tengen Toppa Gurren Lagann", 3434],
+["Nana", "Elfen Lied", 740],
+["Wakatoshi Ushijima", "Haikyuu!!", 76816],
+["Rudol von Stroheim", "JoJo no Kimyou na Bouken (TV)", 21958],
+["Shirley Fenette", "Code Geass: Hangyaku no Lelouch R2", 1120],
+["Pack", "Re:Zero kara Hajimeru Isekai Seikatsu", 137541],
+["Daichi Sawamura", "Haikyuu!!", 67323],
+["Haqua du Lot Herminium", "Kami nomi zo Shiru Sekai", 18866],
+["Lloyd Asplund", "Code Geass: Hangyaku no Lelouch R2", 1130],
+["Kuro", "Ao no Exorcist", 43187],
+["Reinhard van Astrea", "Re:Zero kara Hajimeru Isekai Seikatsu", 118741],
+["Kenya Kobayashi", "Boku dake ga Inai Machi", 130216],
+["Kohaku", "Dr. Stone", 153846],
+["Orsted", "Mushoku Tensei: Isekai Ittara Honki Dasu", 115175],
+["Rumiho Akiha", "Steins;Gate", 35256],
+["Stephanie Dola", "No Game No Life", 82527],
+["Knuckle Bine", "Hunter x Hunter (2011)", 29809],
+["Mail Jeevas", "Death Note", 2730],
+["Iggy", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 21089],
+["Monkey D. Garp", "One Piece", 8064],
+["Merlin", "Nanatsu no Taizai", 95981],
+["Gildarts Clive", "Fairy Tail", 29502],
+["Ruijerd Superdia", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111739],
+["Airi Katagiri", "Boku dake ga Inai Machi", 130213],
+["Hajime Iwaizumi", "Haikyuu!!", 75636],
+["Crusch Karsten", "Re:Zero kara Hajimeru Isekai Seikatsu", 118775],
+["Metal Bat", "One Punch Man", 127446],
+["Biscuit Krueger", "Hunter x Hunter (2011)", 13898],
+["Isabella", "Yakusoku no Neverland", 144999],
+["Ryouko Tamiya", "Kiseijuu: Sei no Kakuritsu", 16586],
+["Amaimon", "Ao no Exorcist", 30433],
+["Marshall D. Teach", "One Piece", 3331],
+["Sheele", "Akame ga Kill!", 65233],
+["Silvers Rayleigh", "One Piece", 17142],
+["Ryoutarou Tsuboi", "Sword Art Online", 36830],
+["Itsuki Koizumi", "Suzumiya Haruhi no Yuuutsu", 254],
+["Shizue Izawa", "Tensei shitara Slime Datta Ken", 131934],
+["Marco", "One Piece", 9323],
+["Ritsuko Akagi", "Shinseiki Evangelion", 1251],
+["Levy McGarden", "Fairy Tail", 29493],
+["Fran", "Katekyou Hitman Reborn!", 17565],
+["Mystogan", "Fairy Tail", 8297],
+["Kazuma", "Noragami", 92821],
+["Tadaomi Karasuma", "Ansatsu Kyoushitsu", 73881],
+["Medusa Gorgon", "Soul Eater", 11924],
+["Naoka Ueno", "Koe no Katachi", 97583],
+["Kana Kimishima", "Kiseijuu: Sei no Kakuritsu", 19215],
+["Keiko Ayano", "Sword Art Online", 37681],
+["Kaede Kayano", "Ansatsu Kyoushitsu", 85291],
+["Chihiro Kosaka", "Kami nomi zo Shiru Sekai", 22306],
+["Muhammad Avdol", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 8946],
+["Teppei Kiyoshi", "Kuroko no Basket", 45975],
+["Rika Shinozaki", "Sword Art Online", 43906],
+["Shuusei Kagari", "Psycho-Pass", 69055],
+["Rokuro Enmadou", "Sousei no Onmyouji", 95665],
+["Kage", "Ousama Ranking", 195340],
+["Benio Adashino", "Sousei no Onmyouji", 95667],
+["Ryou Kurokiba", "Shokugeki no Souma: Ni no Sara", 97835],
+["Kuzan", "One Piece", 2752],
+["Tet", "No Game No Life", 97769],
+["Shura Kirigakure", "Ao no Exorcist", 32110],
+["Yukari Yukino", "Kimi no Na wa.", 79465],
+["Bartolomeo", "One Piece", 85647],
+["Ryuusei Shidou", "Blue Lock", 190275],
+["Tsukasa Shishiou", "Dr. Stone", 149444],
+["Borsalino", "One Piece", 21093],
+["Mashiro Mitsumine", "Mikakunin de Shinkoukei", 91971],
+["Ghislaine Dedoldia", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111741],
+["Shiori Shiomiya", "Kami nomi zo Shiru Sekai", 15449],
+["Ranga", "Tensei shitara Slime Datta Ken", 131940],
+["Pannacotta Fugo", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 13083],
+["Isao Kondou", "Gintama", 2943],
+["Reo Mikage", "Blue Lock", 178719],
+["Ikalgo", "Hunter x Hunter (2011)", 29805],
+["Paul Greyrat", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111339],
+["Hiling", "Ousama Ranking", 200578],
+["Ayato Naoi", "Angel Beats!", 32458],
+["Kobeni Yonomori", "Mikakunin de Shinkoukei", 91969],
+["Tsubaki Nakatsukasa", "Soul Eater", 8443],
+["Kenjirou Shibazaki", "Zankyou no Terror", 108083],
+["Gol D. Roger", "One Piece", 4883],
+["Ikumi Mito", "Shokugeki no Souma: Ni no Sara", 78935],
+["Wilhelm van Astrea", "Re:Zero kara Hajimeru Isekai Seikatsu", 118779],
+["Kurome", "Akame ga Kill!", 65297],
+["Kaseki", "Dr. Stone", 162162],
+["Izuna Hatsuse", "No Game No Life", 97767],
+["Kiyoko Shimizu", "Haikyuu!!", 67689],
+["Eustass Kid", "One Piece", 14989],
+["Shaiapouf", "Hunter x Hunter (2011)", 41135],
+["Shirou Fujimoto", "Ao no Exorcist", 30431],
+["Kanon Nakagawa", "Kami nomi zo Shiru Sekai", 22322],
+["Sae Itoshi", "Blue Lock", 178721],
+["Souei", "Tensei shitara Slime Datta Ken", 131942],
+["Belphegor", "Katekyou Hitman Reborn!", 4372],
+["Boota", "Tengen Toppa Gurren Lagann", 4700],
+["Jouichirou Yukihira", "Shokugeki no Souma: Ni no Sara", 77495],
+["Chrome Dokuro", "Katekyou Hitman Reborn!", 5013],
+["Roswaal L. Mathers", "Re:Zero kara Hajimeru Isekai Seikatsu", 118769],
+["Kars", "JoJo no Kimyou na Bouken (TV)", 21966],
+["Pip Bernadotte", "Hellsing Ultimate", 612],
+["Tomohiro Nagatsuka", "Koe no Katachi", 95817],
+["Rolo Lamperouge", "Code Geass: Hangyaku no Lelouch R2", 7771],
+["Blair", "Soul Eater", 8458],
+["Hitoka Yachi", "Haikyuu!! Second Season", 94295],
+["Pariston Hill", "Hunter x Hunter (2011)", 55071],
+["Superbi Squalo", "Katekyou Hitman Reborn!", 4377],
+["Kazunari Takao", "Kuroko no Basket", 53563],
+["Risotto Nero", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 27152],
+["Koutarou Amon", "Tokyo Ghoul", 99671],
+["Smoker", "One Piece", 2753],
+["Xanxus", "Katekyou Hitman Reborn!", 4373],
+["Shiina", "Angel Beats!", 24506],
+["Nefertari Vivi", "One Piece", 726],
+["Edgar Allan Poe", "Bungou Stray Dogs 3rd Season", 141596],
+["Ritsu Kageyama", "Mob Psycho 100", 124788],
+["Tatsuma Sakamoto", "Gintama", 2945],
+["Irina Jelavić", "Ansatsu Kyoushitsu", 73883],
+["Eisen", "Sousou no Frieren", 196825],
+["Giotto", "Katekyou Hitman Reborn!", 12532],
+["Machi Komachine", "Hunter x Hunter (2011)", 5830],
+["Loki", "Fairy Tail", 8295],
+["Morel Mackernasey", "Hunter x Hunter (2011)", 29806],
+["Gobta", "Tensei shitara Slime Datta Ken", 164900],
+["Flamme", "Sousou no Frieren", 187307],
+["Moeka Kiryuu", "Steins;Gate", 35257],
+["Shiemi Moriyama", "Ao no Exorcist", 30430],
+["Satella", "Re:Zero kara Hajimeru Isekai Seikatsu", 144319],
+["Walter C. Dornez", "Hellsing Ultimate", 609],
+["Sadaharu", "Gintama", 2651],
+["Enel", "One Piece", 1541],
+["Makkuro-Kurosuke", "Sen to Chihiro no Kamikakushi", 13393],
+["Lisa Lisa", "JoJo no Kimyou na Bouken (TV)", 21960],
+["Takumi Aldini", "Shokugeki no Souma: Ni no Sara", 85777],
+["Kokoro", "Darling in the FranXX", 155684],
+["Cornelia li Britannia", "Code Geass: Hangyaku no Lelouch R2", 797],
+["Rensuke Kunigami", "Blue Lock", 178718],
+["Byakuran", "Katekyou Hitman Reborn!", 10752],
+["Wamuu", "JoJo no Kimyou na Bouken (TV)", 21965],
+["Sting Eucliffe", "Fairy Tail", 51171],
+["Musashi Gouda", "Mob Psycho 100", 124792],
+["Gorou", "Darling in the FranXX", 155681],
+["Mimosa Vermillion", "Black Clover", 150704],
+["Liebe", "Black Clover", 192763],
+["Kenji Miyazawa", "Bungou Stray Dogs 3rd Season", 132506],
+["Satsuki Momoi", "Kuroko no Basket", 36821],
+["Nunnally Lamperouge", "Code Geass: Hangyaku no Lelouch R2", 1110],
+["Major", "Hellsing Ultimate", 613],
+["Renzou Shima", "Ao no Exorcist", 38983],
+["Ryuuji Suguro", "Ao no Exorcist", 30429],
+["Akira Hayama", "Shokugeki no Souma: Ni no Sara", 96901],
+["Zodd Nosferatu", "Kenpuu Denki Berserk", 600],
+["Schrödinger", "Hellsing Ultimate", 620],
+["Vicious", "Cowboy Bebop", 2734],
+["Frosch", "Fairy Tail", 51183],
+["Lisa Mishima", "Zankyou no Terror", 103649],
+["Inko", "Toradora!", 17059],
+["Heiter", "Sousou no Frieren", 196826],
+["Patricia Thompson", "Soul Eater", 8444],
+["Baka Ki El Dogra", "Hunter x Hunter (2011)", 6013],
+["Hinami Fueguchi", "Tokyo Ghoul", 99675],
+["Finral Roulacase", "Black Clover", 153561],
+["Dino Cavallone", "Katekyou Hitman Reborn!", 1854],
+["Julius Juukulius", "Re:Zero kara Hajimeru Isekai Seikatsu", 118783],
+["Naomi Misora", "Death Note", 4959],
+["Vanessa Enoteca", "Black Clover", 146420],
+["Seidou Takizawa", "Tokyo Ghoul", 112551],
+["Tsuruya", "Suzumiya Haruhi no Yuuutsu", 256],
+["Gaku Yashiro", "Boku dake ga Inai Machi", 136146],
+["Yasuko Takasu", "Toradora!", 12307],
+["Miki Okudera", "Kimi no Na wa.", 141478],
+["Isshou", "One Piece", 82259],
+["Aldebaran", "Re:Zero kara Hajimeru Isekai Seikatsu", 118773],
+["Puri-Puri Prisoner", "One Punch Man", 86029],
+["Sein", "Sousou no Frieren", 196912],
+["Ultear Milkovich", "Fairy Tail", 23842],
+["Damian Desmond", "Spy x Family", 177509],
+["Denken", "Sousou no Frieren", 215250],
+["Ayame Sarutobi", "Gintama", 1759],
+["Sachi", "Sword Art Online", 54777],
+["Satomi Murano", "Kiseijuu: Sei no Kakuritsu", 19436],
+["Kyuubei Yagyuu", "Gintama", 6110],
+["Pakunoda", "Hunter x Hunter (2011)", 5835],
+["Sakazuki", "One Piece", 22687],
+["Ryouta Watari", "Shigatsu wa Kimi no Uso", 69405],
+["Renji Yomo", "Tokyo Ghoul", 103411],
+["Monkey D. Dragon", "One Piece", 4884],
+["Tomomi Masaoka", "Psycho-Pass", 69061],
+["Akihiko Kayaba", "Sword Art Online", 36829],
+["Priscilla Barielle", "Re:Zero kara Hajimeru Isekai Seikatsu", 118771],
+["Nishiki Nishio", "Tokyo Ghoul", 105923],
+["Rogue Cheney", "Fairy Tail", 51153],
+["Nora", "Noragami", 93715],
+["Methode", "Sousou no Frieren", 215303],
+["Cana Alberona", "Fairy Tail", 8296],
+["Gakushuu Asano", "Ansatsu Kyoushitsu", 111203],
+["Emi Igawa", "Shigatsu wa Kimi no Uso", 85841],
+["Taiju Ooki", "Dr. Stone", 148992],
+["Kaidou", "One Piece", 46109],
+["Ayumi Takahara", "Kami nomi zo Shiru Sekai", 15636],
+["Mifune", "Soul Eater", 12982],
+["Spirit Albarn", "Soul Eater", 8462],
+["Reimi Sugimoto", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 90605],
+["Bang", "One Punch Man", 81141],
+["Rocks D. Xebec", "One Piece", 191297],
+["Ryouhei Sasagawa", "Katekyou Hitman Reborn!", 1861],
+["Hol Horse", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 16557],
+["Aisha Greyrat", "Mushoku Tensei: Isekai Ittara Honki Dasu", 115181],
+["Magna Swing", "Black Clover", 127049],
+["Will A. Zeppeli", "JoJo no Kimyou na Bouken (TV)", 18062],
+["Plue", "Fairy Tail", 5879],
+["Rio Nakamura", "Ansatsu Kyoushitsu", 106077],
+["Itona Horibe", "Ansatsu Kyoushitsu", 85293],
+["Zombieman", "One Punch Man", 127454],
+["Lordgenome", "Tengen Toppa Gurren Lagann", 5118],
+["Shouyou Yoshida", "Gintama", 28144],
+["Lucy Maud Montgomery", "Bungou Stray Dogs 3rd Season", 132966],
+["Serie", "Sousou no Frieren", 211285],
+["Rip Van Winkle", "Hellsing Ultimate", 616],
+["Shizuka Nanahoshi", "Mushoku Tensei: Isekai Ittara Honki Dasu", 115069],
+["Yukako Yamagishi", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 42158],
+["Elsa Granhiert", "Re:Zero kara Hajimeru Isekai Seikatsu", 118749],
+["Zenith Greyrat", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111735],
+["Zeno Zoldyck", "Hunter x Hunter (2011)", 59],
+["Asura", "Soul Eater", 15840],
+["Keishin Ukai", "Haikyuu!!", 70861],
+["Yuri Briar", "Spy x Family", 177507],
+["Jewelry Bonney", "One Piece", 20295],
+["Tama", "Gintama", 6615],
+["Gordon Agrippa", "Black Clover", 153461],
+["Nodoka Toyohama", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 163453],
+["Yukichi Fukuzawa", "Bungou Stray Dogs 3rd Season", 132568],
+["Acnologia", "Fairy Tail", 49003],
+["Senor Pink", "One Piece", 100129],
+["Leeron Littner", "Tengen Toppa Gurren Lagann", 2376],
+["Yuusaku Kitamura", "Toradora!", 12306],
+["Lev Haiba", "Haikyuu!! Second Season", 93469],
+["Shigeshige Tokugawa", "Gintama", 7157],
+["Schneizel el Britannia", "Code Geass: Hangyaku no Lelouch R2", 1710],
+["Tome Kurata", "Mob Psycho 100", 124786],
+["Erza Knightwalker", "Fairy Tail", 37814],
+["Jinpachi Ego", "Blue Lock", 178715],
+["Trish Una", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 27153],
+["Izumo Kamiki", "Ao no Exorcist", 32162],
+["Elaine", "Nanatsu no Taizai", 86681],
+["Bols", "Akame ga Kill!", 65793],
+["Ryouko Asakura", "Suzumiya Haruhi no Yuuutsu", 255],
+["Fuegoleon Vermillion", "Black Clover", 153801],
+["Tae Shimura", "Gintama", 2944],
+["Seryuu Ubiquitous", "Akame ga Kill!", 83405],
+["Arisu Mizuki", "Serial Experiments Lain", 7610],
+["Rob Lucci", "One Piece", 5677],
+["Andrew Gilbert Mills", "Sword Art Online", 54099],
+["Seigen Amawaka", "Sousei no Onmyouji", 137934],
+["Junpei Hyuuga", "Kuroko no Basket", 22254],
+["Maria Ishida", "Koe no Katachi", 97943],
+["Ougai Mori", "Bungou Stray Dogs 3rd Season", 132960],
+["Izumi Sakurai", "Nichijou", 41617],
+["Kamajii", "Sen to Chihiro no Kamikakushi", 8301],
+["Yoshimura", "Tokyo Ghoul", 103413],
+["Taii", "Hellsing Ultimate", 617],
+["Kojirou Shinomiya", "Shokugeki no Souma: Ni no Sara", 85781],
+["Anya Alstreim", "Code Geass: Hangyaku no Lelouch R2", 11476],
+["Kouta", "Elfen Lied", 737],
+["Shion Karanomori", "Psycho-Pass", 69063],
+["Gin", "Bungou Stray Dogs 3rd Season", 132956],
+["Vinsmoke Reiju", "One Piece", 142529],
+["Freed Justine", "Fairy Tail", 29754],
+["Boros", "One Punch Man", 108235],
+["Miku", "Darling in the FranXX", 155682],
+["Koby", "One Piece", 12361],
+["Sister Krone", "Yakusoku no Neverland", 145557],
+["Gilthunder", "Nanatsu no Taizai", 74285],
+["Ritsu Hayasaka", "Ansatsu Kyoushitsu", 74832],
+["Rossiu Adai", "Tengen Toppa Gurren Lagann", 2377],
+["Yayoi Kunizuka", "Psycho-Pass", 69059],
+["Yuugo Tennouji", "Steins;Gate", 38558],
+["Mariko Kurama", "Elfen Lied", 742],
+["Bepo", "One Piece", 17492],
+["Tonio Trussardi", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 90609],
+["Makarov Dreyar", "Fairy Tail", 5333],
+["Justin Law", "Soul Eater", 14019],
+["Shalnark Ryuseih", "Hunter x Hunter (2011)", 5832],
+["Dorothy Unsworth", "Black Clover", 157690],
+["Mitsuru", "Darling in the FranXX", 155687],
+["Hiluluk", "One Piece", 19271],
+["Koharu Seto", "Shigatsu wa Kimi no Uso", 120711],
+["Uvogin", "Hunter x Hunter (2011)", 5836],
+["Franky Franklin", "Spy x Family", 177512],
+["Miyako Ishida", "Koe no Katachi", 97577],
+["Takanobu Aone", "Haikyuu!!", 77417],
+["Despa", "Ousama Ranking", 200588],
+["Gin Gagamaru", "Blue Lock", 178709],
+["Kureo Mado", "Tokyo Ghoul", 99673],
+["Lisanna Strauss", "Fairy Tail", 30225],
+["Henry Henderson", "Spy x Family", 177521],
+["Hisako Arato", "Shokugeki no Souma: Ni no Sara", 96899],
+["Raiha Uesugi", "5-toubun no Hanayome", 166779],
+["Sagaru Yamazaki", "Gintama", 4653],
+["Karoo", "One Piece", 25870],
+["Pippin", "Kenpuu Denki Berserk", 597],
+["Anti-Spiral", "Tengen Toppa Gurren Lagann", 5115],
+["Mikitaka Hazekura", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 24819],
+["Kagura Mikazuchi", "Fairy Tail", 61697],
+["Byakuya Ishigami", "Dr. Stone", 171735],
+["Touji Suzuhara", "Shinseiki Evangelion", 1262],
+["Nozel Silva", "Black Clover", 153800],
+["Hakuya Mitsumine", "Mikakunin de Shinkoukei", 92877],
+["Wave", "Akame ga Kill!", 65555],
+["Emporio Ivankov", "One Piece", 22646],
+["Souichirou Yagami", "Death Note", 1927],
+["Pedro", "Koe no Katachi", 117811],
+["Elizabeth Thompson", "Soul Eater", 8445],
+["Ichiya Vandalay Kotobuki", "Fairy Tail", 37771],
+["Charlés", "Fairy Tail", 22723],
+["Kensuke Aida", "Shinseiki Evangelion", 1250],
+["Mayu", "Elfen Lied", 743],
+["Morisuke Yaku", "Haikyuu!!", 74033],
+["Junichirou Tanizaki", "Bungou Stray Dogs 3rd Season", 132569],
+["Carina Tomo Hosaka", "Sword Art Online", 66645],
+["Caesar Clown", "One Piece", 61603],
+["Gilda", "Yakusoku no Neverland", 145874],
+["Kyuusaku Yumeno", "Bungou Stray Dogs 3rd Season", 139593],
+["Elinalise Dragonroad", "Mushoku Tensei: Isekai Ittara Honki Dasu", 115187],
+["Shimon Ikaruga", "Sousei no Onmyouji", 138560],
+["Jericho", "Nanatsu no Taizai", 86699],
+["Yuuma Isogai", "Ansatsu Kyoushitsu", 85801],
+["Yukio Kasamatsu", "Kuroko no Basket", 42804],
+["Geld", "Tensei shitara Slime Datta Ken", 131935],
+["Charlotte Linlin", "One Piece", 54495],
+["Galgali", "Chainsaw Man", 177862],
+["Watchdog-man", "One Punch Man", 86027],
+["Shigekiyo Yangu", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 42156],
+["Natsu Dragion", "Fairy Tail", 40439],
+["Björn", "Vinland Saga", 19485],
+["Michizou Tachihara", "Bungou Stray Dogs 3rd Season", 132955],
+["Zorome", "Darling in the FranXX", 155683],
+["Yuzuriha Ogawa", "Dr. Stone", 153845],
+["Dominator", "Psycho-Pass", 120845],
+["Misato Tachibana", "Nichijou", 41615],
+["Maya Ibuki", "Shinseiki Evangelion", 1256],
+["Karasu", "Nichijou", 44873],
+["Frederica Baumann", "Re:Zero kara Hajimeru Isekai Seikatsu", 144073],
+["Benio Yonomori", "Mikakunin de Shinkoukei", 91973],
+["Lal Mirch", "Katekyou Hitman Reborn!", 4378],
+["Francis Scott Key Fitzgerald", "Bungou Stray Dogs 3rd Season", 132965],
+["Najenda", "Akame ga Kill!", 72267],
+["Eruka Frog", "Soul Eater", 13689],
+["Felt", "Re:Zero kara Hajimeru Isekai Seikatsu", 118755],
+["Five", "Zankyou no Terror", 108085],
+["Canary", "Hunter x Hunter (2011)", 35894],
+["Hiroko Seto", "Shigatsu wa Kimi no Uso", 114051],
+["Yuri Nikaidou", "Kami nomi zo Shiru Sekai", 34315],
+["Virgo", "Fairy Tail", 28116],
+["Spanner", "Katekyou Hitman Reborn!", 10762],
+["Susanoo", "Akame ga Kill!", 65559],
+["Charlotte Roselei", "Black Clover", 153824],
+["Becky Blackbell", "Spy x Family", 177510],
+["Arthur Pendragon", "Nanatsu no Taizai", 110235],
+["Ghiaccio", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 109045],
+["Grencia Mars Elijah Guo Eckener", "Cowboy Bebop", 2736],
+["Riko Aida", "Kuroko no Basket", 21331],
+["Shoichi Imayoshi", "Kuroko no Basket", 42809],
+["Rickert", "Kenpuu Denki Berserk", 598],
+["Villetta Nu", "Code Geass: Hangyaku no Lelouch R2", 1117],
+["Miyoko Sahara", "Koe no Katachi", 97571],
+["You Hiori", "Blue Lock", 189710],
+["Senritsu", "Hunter x Hunter (2011)", 12515],
+["Natsu", "Katekyou Hitman Reborn!", 29304],
+["Tashigi", "One Piece", 2750],
+["Daikoku", "Noragami", 92855],
+["Taka-tin", "Gintama", 22551],
+["Silva Zoldyck", "Hunter x Hunter (2011)", 60],
+["Xingke Li", "Code Geass: Hangyaku no Lelouch R2", 11166],
+["Monet", "One Piece", 59641],
+["Aquarius", "Fairy Tail", 26799],
+["Shun Izuki", "Kuroko no Basket", 22251],
+["Vanica Zogratis", "Black Clover", 178636],
+["Prince Hata", "Gintama", 7929],
+["Jouji Saiga", "Psycho-Pass", 75206],
+["Kishirika Kishirisu", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111745],
+["Yuuji Terushima", "Haikyuu!! Second Season", 109499],
+["Cobra", "Fairy Tail", 30009],
+["Ulti", "One Piece", 182032],
+["Yotsuha Miyamizu", "Kimi no Na wa.", 141484],
+["Noro", "Tokyo Ghoul", 113669],
+["Shirahoshi", "One Piece", 40273],
+["Saeko Tanaka", "Haikyuu!! Second Season", 101169],
+["Bandou", "Elfen Lied", 2325],
+["William Vangeance", "Black Clover", 153966],
+["Yui Ikari", "Shinseiki Evangelion", 1258],
+["Chouchou", "One Piece", 42339],
+["Ylva", "Vinland Saga", 27876],
+["Willibald", "Vinland Saga", 20704],
+["Leif Erikson", "Vinland Saga", 19486],
+["Merman Beans", "Hunter x Hunter (2011)", 53271],
+["Ikuno", "Darling in the FranXX", 155686],
+["Tonpa", "Hunter x Hunter (2011)", 22522],
+["Sense", "Sousou no Frieren", 215301],
+["Gabil", "Tensei shitara Slime Datta Ken", 165896],
+["Mimi Pearlbaton", "Re:Zero kara Hajimeru Isekai Seikatsu", 142184],
+["Katakuriko Matsudaira", "Gintama", 5972],
+["Kenyuu Yukimiya", "Blue Lock", 189709],
+["Sylvia Sherwood", "Spy x Family", 177511],
+["Yakumo Oomori", "Tokyo Ghoul", 110243],
+["Palm Siberia", "Hunter x Hunter (2011)", 34054],
+["Lin", "Sen to Chihiro no Kamikakushi", 5465],
+["Koujirou Sasahara", "Nichijou", 41616],
+["Noda", "Angel Beats!", 24505],
+["Laboon", "One Piece", 5413],
+["Nagi Aiza", "Shigatsu wa Kimi no Uso", 114053],
+["Okiku", "One Piece", 164240],
+["Isami Aldini", "Shokugeki no Souma: Ni no Sara", 85785],
+["Takeshi Aiza", "Shigatsu wa Kimi no Uso", 85839],
+["Shouichi Irie", "Katekyou Hitman Reborn!", 10641],
+["Chikara Ennoshita", "Haikyuu!!", 67331],
+["Nobunaga Hazama", "Hunter x Hunter (2011)", 5831],
+["Theresia van Astrea", "Re:Zero kara Hajimeru Isekai Seikatsu", 143553],
+["Ango Sakaguchi", "Bungou Stray Dogs 3rd Season", 140167],
+["Hibird", "Katekyou Hitman Reborn!", 8829],
+["Kalluto Zoldyck", "Hunter x Hunter (2011)", 6089],
+["Kaku", "One Piece", 6183],
+["Shou Suzuki", "Mob Psycho 100", 125650],
+["Slan", "Kenpuu Denki Berserk", 605],
+["Kurama", "Elfen Lied", 2324],
+["Rakshata Chawla", "Code Geass: Hangyaku no Lelouch R2", 1863],
+["Zenon Zogratis", "Black Clover", 178641],
+["Petra Leyte", "Re:Zero kara Hajimeru Isekai Seikatsu", 144065],
+["Mayura Otomi", "Sousei no Onmyouji", 130545],
+["Gino Weinberg", "Code Geass: Hangyaku no Lelouch R2", 11474],
+["Colonnello", "Katekyou Hitman Reborn!", 4375],
+["Tanyuu Karibusa", "Mushishi", 13714],
+["Charlotte Pudding", "One Piece", 149813],
+["Yuuya Tomita", "Shokugeki no Souma: Ni no Sara", 131714],
+["Miko", "No Game No Life", 106839],
+["Charles zi Britannia", "Code Geass: Hangyaku no Lelouch R2", 5610],
+["Tabito Karasu", "Blue Lock", 189707],
+["Flare Corona", "Fairy Tail", 56777],
+["Koala", "One Piece", 43093],
+["Kyouryuu no Hime", "Darling in the FranXX", 161954],
+["Anastasia Hoshin", "Re:Zero kara Hajimeru Isekai Seikatsu", 118781],
+["Gakuhou Asano", "Ansatsu Kyoushitsu", 85819],
+["Chloe Aubert", "Tensei shitara Slime Datta Ken", 185876],
+["Aura", "Sousou no Frieren", 206722],
+["Milly Ashford", "Code Geass: Hangyaku no Lelouch R2", 1121],
+["Hinako Inui", "Shokugeki no Souma: Ni no Sara", 85779],
+["Ponzu", "Hunter x Hunter (2011)", 24279],
+["Lilia Greyrat", "Mushoku Tensei: Isekai Ittara Honki Dasu", 111737],
+["Gaimon", "One Piece", 10147],
+["Nae Tennouji", "Steins;Gate", 38559],
+["Pandaman", "One Piece", 6865],
+["Elfman Strauss", "Fairy Tail", 5334],
+["Daikenja", "Tensei shitara Slime Datta Ken", 162770],
+["Ruri", "Dr. Stone", 153525],
+["Yuuto Ijika", "Sousei no Onmyouji", 136701],
+["Norn Greyrat", "Mushoku Tensei: Isekai Ittara Honki Dasu", 115149],
+["Julia", "Cowboy Bebop", 2735],
+["Andy Von de Oniyate", "Cowboy Bebop", 23740],
+["Pantherlily", "Fairy Tail", 33526],
+["Desha", "Ousama Ranking", 200587],
+["Haru Miura", "Katekyou Hitman Reborn!", 1855],
+["Shamisen", "Suzumiya Haruhi no Yuuutsu", 12660],
+["Tenga Onigawara", "Mob Psycho 100", 124794],
+["Ryuunosuke Chiba", "Ansatsu Kyoushitsu", 106003],
+["Manabu Takasaki", "Nichijou", 42957],
+["Lucy Ashley", "Fairy Tail", 40437],
+["Jan Valentine", "Hellsing Ultimate", 621],
+["Kaguya Sumeragi", "Code Geass: Hangyaku no Lelouch R2", 1865],
+["Hakurou", "Tensei shitara Slime Datta Ken", 131939],
+["Ittetsu Takeda", "Haikyuu!!", 73679],
+["Void", "Kenpuu Denki Berserk", 604],
+["Land", "Sousou no Frieren", 215248],
+["Tatara", "Tokyo Ghoul", 112941],
+["Don", "Yakusoku no Neverland", 145875],
+["Kilik Lunge", "Soul Eater", 14064],
+["Phinks Magkav", "Hunter x Hunter (2011)", 5834],
+["Igneel", "Fairy Tail", 40157],
+["Zenzou Hattori", "Gintama", 2950],
+["Midnight", "Fairy Tail", 29113],
+["Nyako", "Chainsaw Man", 219634],
+["Ichiyou Higuchi", "Bungou Stray Dogs 3rd Season", 132954],
+["Ramiris", "Tensei shitara Slime Datta Ken", 131933],
+["Rinka Hayami", "Ansatsu Kyoushitsu", 99005],
+["Fiel Nirvalen", "No Game No Life", 97765],
+["Bansai Kawakami", "Gintama", 2947],
+["Chlammy Zell", "No Game No Life", 97763],
+["Oshira-sama", "Sen to Chihiro no Kamikakushi", 81519],
+["Yubaba", "Sen to Chihiro no Kamikakushi", 4716],
+["Lyon Vastia", "Fairy Tail", 23843],
+["Ginrou", "Dr. Stone", 170728],
+["Meili Portroute", "Re:Zero kara Hajimeru Isekai Seikatsu", 144066],
+["Yuuma Kunimi", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 167272],
+["Mutsu", "Gintama", 12161],
+["Akira Kunimi", "Haikyuu!!", 104851],
+["Shun Ibusaki", "Shokugeki no Souma: Ni no Sara", 85775],
+["Godo", "Kenpuu Denki Berserk", 6848],
+["Wirbel", "Sousou no Frieren", 215249],
+["Kana", "Haibane Renmei", 1999],
+["Sara", "Samurai Champloo", 1835],
+["Futoshi", "Darling in the FranXX", 155685],
+["Kentarou Kyoutani", "Haikyuu!! Second Season", 127041],
+["Ryouko Sakaki", "Shokugeki no Souma: Ni no Sara", 85727],
+["Hyouga", "Dr. Stone", 178271],
+["Kinrou", "Dr. Stone", 172359],
+["Attenborough Cortich", "Tengen Toppa Gurren Lagann", 10358],
+["Haruna Annaka", "Nichijou", 41899],
+["Uni", "Katekyou Hitman Reborn!", 18211],
+["Rill Boismortier", "Black Clover", 159400],
+["Katsuhiko Teshigawara", "Kimi no Na wa.", 141480],
+["Ootori-sama", "Sen to Chihiro no Kamikakushi", 81517],
+["Juvia (Edolas)", "Fairy Tail", 51085],
+["Sumire Kanou", "Toradora!", 16833],
+["Conny", "Yakusoku no Neverland", 161942],
+["Hitogami", "Mushoku Tensei: Isekai Ittara Honki Dasu", 118253],
+["Satoshi Mashiba", "Koe no Katachi", 100473],
+["Yukino Aguria", "Fairy Tail", 62439],
+["Licht", "Black Clover", 173858],
+["Hideaki Sorachi", "Gintama", 15452],
+["Kouzou Fuyutsuki", "Shinseiki Evangelion", 1253],
+["Basil", "Katekyou Hitman Reborn!", 2167],
+["Itori", "Tokyo Ghoul", 110539],
+["Knov", "Hunter x Hunter (2011)", 82925],
+["Nao Kashiwagi", "Shigatsu wa Kimi no Uso", 81725],
+["Rinnosuke Mitobe", "Kuroko no Basket", 22252],
+["Samurai Sword", "Chainsaw Man", 174747],
+["Leopold Vermillion", "Black Clover", 150288],
+["Tenma Unomiya", "Sousei no Onmyouji", 143176],
+["Flashy Flash", "One Punch Man", 127448],
+["Joe", "Kiseijuu: Sei no Kakuritsu", 118827],
+["Hinano Kurahashi", "Ansatsu Kyoushitsu", 106073],
+["Hiroto Maehara", "Ansatsu Kyoushitsu", 99003],
+["Shuuichi Aizawa", "Death Note", 3767],
+["Cioccolata", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 112495],
+["Heathcliff", "Sword Art Online", 68885],
+["Grey", "Black Clover", 156206],
+["Mad Pierrot", "Cowboy Bebop", 29313],
+["Free", "Soul Eater", 14099],
+["Kouyou Ozaki", "Bungou Stray Dogs 3rd Season", 132962],
+["Meleoron", "Hunter x Hunter (2011)", 29808],
+["Shoot McMahon", "Hunter x Hunter (2011)", 29807],
+["Fon", "Katekyou Hitman Reborn!", 24034],
+["Kouji Haruta", "Toradora!", 17823],
+["Hitoha Miyamizu", "Kimi no Na wa.", 141479],
+["Nina Einstein", "Code Geass: Hangyaku no Lelouch R2", 1124],
+["Boingo", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 79703],
+["Mika Shimotsuki", "Psycho-Pass", 74011],
+["Anri Teieri", "Blue Lock", 178707],
+["Nanika", "Hunter x Hunter (2011)", 166078],
+["Arachne Gorgon", "Soul Eater", 16228],
+["Hayato Kawajiri", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 106723],
+["Genau", "Sousou no Frieren", 215261],
+["Ikki Niko", "Blue Lock", 178713],
+["Anna", "Yakusoku no Neverland", 161940],
+["Masami Eiri", "Serial Experiments Lain", 7609],
+["Kana Nakamura", "Nichijou", 44126],
+["Shinji Koganei", "Kuroko no Basket", 22255],
+["Bickslow", "Fairy Tail", 29752],
+["Abuto", "Gintama", 26731],
+["Yuri Koigakubo", "Toradora!", 16402],
+["Atomic Samurai", "One Punch Man", 127453],
+["Gotou", "Kiseijuu: Sei no Kakuritsu", 22145],
+["Kuu", "Haibane Renmei", 1997],
+["Marie Mjolnir", "Soul Eater", 15769],
+["Suzu", "Sousei no Onmyouji", 144385],
+["Issei Matsukawa", "Haikyuu!!", 106427],
+["Shouhei Fukunaga", "Haikyuu!!", 74039],
+["Raye Penber", "Death Note", 7044],
+["Quillsh Wammy", "Death Note", 2179],
+["Zeniba", "Sen to Chihiro no Kamikakushi", 8305],
+["Otose", "Gintama", 5970],
+["Diethard Ried", "Code Geass: Hangyaku no Lelouch R2", 1126],
+["Daniel J. D'Arby", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 72735],
+["Meredy", "Fairy Tail", 39043],
+["Ouken", "Ousama Ranking", 206780],
+["Gauche Adlai", "Black Clover", 144370],
+["Prosciutto", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 78383],
+["Menchi", "Hunter x Hunter (2011)", 6088],
+["Zushi", "Hunter x Hunter (2011)", 43931],
+["Patry", "Black Clover", 155493],
+["Afedersiniz Hesap Lütfen", "Cowboy Bebop", 13249],
+["Kaya Irimi", "Tokyo Ghoul", 110989],
+["Sweet Mask", "One Punch Man", 86031],
+["Manami Okuda", "Ansatsu Kyoushitsu", 85297],
+["Yuka", "Elfen Lied", 741],
+["Nui", "Mushishi", 5167],
+["Menthuthuyoupi", "Hunter x Hunter (2011)", 43953],
+["Wing", "Hunter x Hunter (2011)", 22521],
+["Isanari Uesugi", "5-toubun no Hanayome", 166780],
+["Sally", "Black Clover", 156584],
+["Sekke Bronzazza", "Black Clover", 127760],
+["Manzou Sakami", "Samurai Champloo", 405],
+["Kyoushirou Toudou", "Code Geass: Hangyaku no Lelouch R2", 1119],
+["Rikako Ouryou", "Psycho-Pass", 74005],
+["Mammon", "Katekyou Hitman Reborn!", 5006],
+["Adashino", "Mushishi", 4071],
+["Satotz", "Hunter x Hunter (2011)", 22519],
+["Takahiro Hanamaki", "Haikyuu!!", 106429],
+["Kenji Futakuchi", "Haikyuu!!", 77415],
+["Arthur", "Code Geass: Hangyaku no Lelouch R2", 48473],
+["Millianna", "Fairy Tail", 34712],
+["Bebin", "Ousama Ranking", 200580],
+["Secco", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 112497],
+["Konoha Suetsugi", "Mikakunin de Shinkoukei", 97153],
+["Takamatsu", "Angel Beats!", 24504],
+["Shidoh", "Death Note", 2402],
+["I-Pin", "Katekyou Hitman Reborn!", 1862],
+["Henry Legolant", "Black Clover", 161553],
+["Jack the Ripper", "Black Clover", 153802],
+["Naomi Tanizaki", "Bungou Stray Dogs 3rd Season", 132953],
+["Shouichi Shinkawa", "Sword Art Online", 70685],
+["Rhya", "Black Clover", 160285],
+["Hiromi Sugita", "Boku dake ga Inai Machi", 130219],
+["Ragnarök", "Soul Eater", 11921],
+["Cécile Croomy", "Code Geass: Hangyaku no Lelouch R2", 1131],
+["Pesci", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 78381],
+["Linie", "Sousou no Frieren", 215254],
+["Future Devil", "Chainsaw Man", 184111],
+["Subaru Mimasaka", "Shokugeki no Souma: Ni no Sara", 109713],
+["Yukiko Kanzaki", "Ansatsu Kyoushitsu", 85803],
+["Yuuki Yoshino", "Shokugeki no Souma: Ni no Sara", 85773],
+["Uragami", "Kiseijuu: Sei no Kakuritsu", 72227],
+["Pokkle", "Hunter x Hunter (2011)", 33376],
+["Daemon Spade", "Katekyou Hitman Reborn!", 31336],
+["Alaude", "Katekyou Hitman Reborn!", 31335],
+["Tsukasa Fujii", "Kimi no Na wa.", 141482],
+["Gyro", "Hunter x Hunter (2011)", 125884],
+["Yatsuha Imano", "Samurai Champloo", 12106],
+["Rabou", "Noragami", 101519],
+["Jirochou Doromizu", "Gintama", 32838],
+["Suzie Q", "JoJo no Kimyou na Bouken (TV)", 21962],
+["Erina Pendleton", "JoJo no Kimyou na Bouken (TV)", 21937],
+["Jingo Raichi", "Blue Lock", 178714],
+["Street Vendor", "Steins;Gate", 164153],
+["Giriko", "Soul Eater", 16151],
+["Melone", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 112487],
+["Natsu Hinata", "Haikyuu!!", 108245],
+["Mariah", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 104673],
+["Yasuo Iwakura", "Serial Experiments Lain", 7612],
+["Kagetoki Kariya", "Samurai Champloo", 40839],
+["Welfin", "Hunter x Hunter (2011)", 83203],
+["Satan", "Ao no Exorcist", 48449],
+["Aries", "Fairy Tail", 33457],
+["Mito Freecss", "Hunter x Hunter (2011)", 20678],
+["Pina", "Sword Art Online", 115629],
+["Pandemonium", "Gintama", 30641],
+["Smokey Brown", "JoJo no Kimyou na Bouken (TV)", 21957],
+["Dorshe", "Ousama Ranking", 200582],
+["Sayaka Natori", "Kimi no Na wa.", 141481],
+["Tomoko Higashikata", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 139512],
+["Jun Shiratori", "Boku dake ga Inai Machi", 130215],
+["Child Emperor", "One Punch Man", 127449],
+["Kirara Hazama", "Ansatsu Kyoushitsu", 106087],
+["Twigo", "Nanatsu no Taizai", 95961],
+["Nao Sadatsuka", "Shokugeki no Souma: Ni no Sara", 93223],
+["Mari Katsuragi", "Kami nomi zo Shiru Sekai", 22308],
+["Nemu", "Haibane Renmei", 1998],
+["Kanji Koganegawa", "Haikyuu!! Second Season", 127028],
+["Shigeru Aoba", "Shinseiki Evangelion", 1252],
+["Skull", "Katekyou Hitman Reborn!", 5004],
+["Yusa", "Angel Beats!", 24507],
+["Laufen", "Sousou no Frieren", 232166],
+["Rosine", "Kenpuu Denki Berserk", 19553],
+["Gamma", "Katekyou Hitman Reborn!", 12012],
+["Mosquito Girl", "One Punch Man", 85797],
+["Ul", "Fairy Tail", 8293],
+["Alicia Rue", "Sword Art Online", 72901],
+["Gedoumaru", "Gintama", 30306],
+["Miranjo", "Ousama Ranking", 200843],
+["Saki Kamisato", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 167531],
+["Lily Aquaria", "Black Clover", 149302],
+["Split-Chinned Kid", "One Punch Man", 134197],
+["Episode", "Bakemonogatari", 42363],
+["Jealous", "Death Note", 3883],
+["Angel", "Fairy Tail", 28559],
+["Lawine", "Sousou no Frieren", 215295],
+["Daida", "Ousama Ranking", 199607],
+["Dante Zogratis", "Black Clover", 178642],
+["Treyni", "Tensei shitara Slime Datta Ken", 164903],
+["Akinori Konoha", "Haikyuu!! Second Season", 134861],
+["Chisa Yomoda", "Serial Experiments Lain", 125248],
+["Touka Yada", "Ansatsu Kyoushitsu", 106081],
+["Liz", "Nanatsu no Taizai", 95959],
+["Hisako Fuchita", "Angel Beats!", 24513],
+["Fana", "Black Clover", 158730],
+["Yaeko Nishimiya", "Koe no Katachi", 95863],
+["Run", "Akame ga Kill!", 91055],
+["Ryouma Terasaka", "Ansatsu Kyoushitsu", 85809],
+["Cheadle Yorkshire", "Hunter x Hunter (2011)", 55069],
+["Bianchi", "Katekyou Hitman Reborn!", 1860],
+["Lumiere Silvamillion Clover", "Black Clover", 174096],
+["Mika Iwakura", "Serial Experiments Lain", 7611],
+["Ooyama", "Angel Beats!", 24511],
+["Kraft", "Sousou no Frieren", 206723],
+["Eita Otoya", "Blue Lock", 189708],
+["Sayoko Shinozaki", "Code Geass: Hangyaku no Lelouch R2", 1807],
+["Helbram", "Nanatsu no Taizai", 93181],
+["Bruford", "JoJo no Kimyou na Bouken (TV)", 74113],
+["Nobuyuki Sugou", "Sword Art Online", 71581],
+["Razor", "Hunter x Hunter (2011)", 22518],
+["Michiko Tendou", "Chainsaw Man", 184169],
+["Akane Sawatari", "Chainsaw Man", 174743],
+["Maruo Nakano", "5-toubun no Hanayome", 173758],
+["Mars", "Black Clover", 152431],
+["Drive Knight", "One Punch Man", 127452],
+["Howzer", "Nanatsu no Taizai", 86685],
+["Nii-chan", "Ao no Exorcist", 47527],
+["Mamoru Uda", "Kiseijuu: Sei no Kakuritsu", 22146],
+["Uri", "Katekyou Hitman Reborn!", 18834],
+["Klaus Lunettes", "Black Clover", 153965],
+["Ichi Mezato", "Mob Psycho 100", 124793],
+["Rivalz Cardemonde", "Code Geass: Hangyaku no Lelouch R2", 1122],
+["Minerva Orland", "Fairy Tail", 63899],
+["Karl Haushofer", "Serial Experiments Lain", 36251],
+["Okabe", "Suzumiya Haruhi no Yuuutsu", 3621],
+["Kanne", "Sousou no Frieren", 215293],
+["Juubee Aryuu", "Blue Lock", 189702],
+["Kyouko Sasagawa", "Katekyou Hitman Reborn!", 1857],
+["Sae", "Sousei no Onmyouji", 144386],
+["Cordelia Kasukami", "Sousei no Onmyouji", 143173],
+["Holy Kuujou", "JoJo no Kimyou na Bouken (TV)", 89435],
+["Gin Doujima", "Shokugeki no Souma: Ni no Sara", 85783],
+["Ukobach", "Ao no Exorcist", 84925],
+["Old Coco", "Tengen Toppa Gurren Lagann", 8037],
+["Luke Valentine", "Hellsing Ultimate", 622],
+["Yuri Frederick Egin", "Ao no Exorcist", 48511],
+["Lussuria", "Katekyou Hitman Reborn!", 4376],
+["Cheetu", "Hunter x Hunter (2011)", 36817],
+["Takeshi Hirokawa", "Kiseijuu: Sei no Kakuritsu", 22147],
+["Esidisi", "JoJo no Kimyou na Bouken (TV)", 21964],
+["Voll", "Sousou no Frieren", 215273],
+["Uzuki Hirokawa", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 168154],
+["Rigurd", "Tensei shitara Slime Datta Ken", 164899],
+["Guila", "Nanatsu no Taizai", 86665],
+["Stephen Loud", "Death Note", 3770],
+["G.", "Katekyou Hitman Reborn!", 31330],
+["Hikari", "Haibane Renmei", 2005],
+["Neon Nostrade", "Hunter x Hunter (2011)", 17564],
+["Arima Tsuchimikado", "Sousei no Onmyouji", 138561],
+["Superalloy Darkshine", "One Punch Man", 127447],
+["Heinkel Wolfe", "Hellsing Ultimate", 626],
+["Enrico Maxwell", "Hellsing Ultimate", 610],
+["Zancrow", "Fairy Tail", 39044],
+["Layla Heartfilia", "Fairy Tail", 37965],
+["Father Senjougahara", "Bakemonogatari", 32509],
+["Julian Loki", "Blue Lock", 207083],
+["Hawk Mama", "Nanatsu no Taizai", 172728],
+["Shizuka Joestar", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 136892],
+["Hendrickson", "Nanatsu no Taizai", 86679],
+["Tomohito Sugino", "Ansatsu Kyoushitsu", 85299],
+["Tsuyoshi Nakanojou", "Nichijou", 42956],
+["Principal Shinonome", "Nichijou", 41618],
+["Arthur Auguste Angel", "Ao no Exorcist", 34758],
+["Zantetsu Tsurugi", "Blue Lock", 178726],
+["Sol Marron", "Black Clover", 159397],
+["Mio Aoyama", "Kami nomi zo Shiru Sekai", 15637],
+["Touichirou Suzuki", "Mob Psycho 100", 124797],
+["Kankou", "Gintama", 9876],
+["Yumiko Takagi", "Hellsing Ultimate", 625],
+["Kouki Furihata", "Kuroko no Basket", 61167],
+["Corkus", "Kenpuu Denki Berserk", 599],
+["Ryou Sakurai", "Kuroko no Basket", 42808],
+["Kiyomi Takada", "Death Note", 3765],
+["Baise", "Hunter x Hunter (2011)", 33378],
+["Reiji Namikawa", "Death Note", 1929],
+["Langris Vaude", "Black Clover", 161829],
+["Little Demon", "Soul Eater", 14960],
+["Shinta Takagi", "Kimi no Na wa.", 141483],
+["Lihua Jiang", "Code Geass: Hangyaku no Lelouch R2", 12486],
+["Gray Surge", "Fairy Tail", 42094],
+["Darry Adai", "Tengen Toppa Gurren Lagann", 3433],
+["Bluebell", "Katekyou Hitman Reborn!", 24450],
+["Hokuro", "Ousama Ranking", 200583],
+["Apeas", "Ousama Ranking", 200581],
+["Laplace", "Tensei shitara Slime Datta Ken", 167277],
+["Prostitute", "Akame ga Kill!", 114843],
+["Kaname Ougi", "Code Geass: Hangyaku no Lelouch R2", 1115],
+["Mayura Momouchi", "Mikakunin de Shinkoukei", 97149],
+["Tsuu Terakado", "Gintama", 6187],
+["Yoshino Naganohara", "Nichijou", 41898],
+["Kiyal Bachika", "Tengen Toppa Gurren Lagann", 3437],
+["Adiane", "Tengen Toppa Gurren Lagann", 3404],
+["Mitsuba Okita", "Gintama", 15146],
+["Shinichirou Tamaki", "Code Geass: Hangyaku no Lelouch R2", 1125],
+["Kuraha", "Noragami", 97299],
+["Yui Michimiya", "Haikyuu!!", 77165],
+["Akira Otoishi", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 42157],
+["Hibiki Laytis", "Fairy Tail", 35202],
+["Leukocyte King", "Gintama", 32259],
+["Zagred", "Black Clover", 175902],
+["Josuke's Saviour", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 172729],
+["Dr. Franxx", "Darling in the FranXX", 158050],
+["Ricardo Welkin", "Re:Zero kara Hajimeru Isekai Seikatsu", 142185],
+["Motojirou Kajii", "Bungou Stray Dogs 3rd Season", 132958],
+["Tsubomi Takane", "Mob Psycho 100", 124789],
+["Kamotarou Itou", "Gintama", 11458],
+["Pike", "Hunter x Hunter (2011)", 104327],
+["Colt", "Hunter x Hunter (2011)", 83199],
+["Konekomaru Miwa", "Ao no Exorcist", 38984],
+["Jin Kiyora", "Blue Lock", 246550],
+["Ehre", "Sousou no Frieren", 215263],
+["Frey", "Tensei shitara Slime Datta Ken", 200352],
+["Hikari Horaki", "Shinseiki Evangelion", 1254],
+["Akiteru Tsukishima", "Haikyuu!! Second Season", 122123],
+["Kazuichi Banjou", "Tokyo Ghoul", 112687],
+["Tarou", "Serial Experiments Lain", 11096],
+["Koma Enji", "Tokyo Ghoul", 110241],
+["Sayu Yagami", "Death Note", 8135],
+["Oingo", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 79707],
+["Senzaemon Nakiri", "Shokugeki no Souma: Ni no Sara", 76028],
+["Gaston", "Kenpuu Denki Berserk", 611],
+["Wendy (Edolas)", "Fairy Tail", 44789],
+["Mary Kenwood", "Death Note", 1933],
+["Rasiel", "Katekyou Hitman Reborn!", 18796],
+["V.V.", "Code Geass: Hangyaku no Lelouch R2", 1808],
+["Yukie Shirofuku", "Haikyuu!! Second Season", 136426],
+["Elise", "Bungou Stray Dogs 3rd Season", 132961],
+["Musashi", "Gintama", 9877],
+["Jun Shiomi", "Shokugeki no Souma: Ni no Sara", 96905],
+["Vanilla Ice", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 76658],
+["Telence Trent D'Arby", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 72737],
+["Victoria Terpsichore", "Cowboy Bebop", 70753],
+["Gajeel (Edolas)", "Fairy Tail", 47939],
+["Fecchan", "Nichijou", 43068],
+["Doranbalt", "Fairy Tail", 36907],
+["Hatsune Otonashi", "Angel Beats!", 32965],
+["Lügner", "Sousou no Frieren", 215253],
+["Coco Jumbo", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 205773],
+["Ken Joshima", "Katekyou Hitman Reborn!", 1882],
+["Yuuki Kagurazaka", "Tensei shitara Slime Datta Ken", 168677],
+["Eren", "Tensei shitara Slime Datta Ken", 165302],
+["Kankurou Mitosaka", "Sousei no Onmyouji", 143169],
+["Kim Diehl", "Soul Eater", 14063],
+["Shinpachi", "Samurai Champloo", 130070],
+["Deep Sea King", "One Punch Man", 86057],
+["Hedoro", "Gintama", 7928],
+["Vassago Casals", "Sword Art Online", 70683],
+["Zorin Blitz", "Hellsing Ultimate", 619],
+["Bazuso", "Kenpuu Denki Berserk", 49343],
+["Taniguchi", "Suzumiya Haruhi no Yuuutsu", 257],
+["Miyuki Irie", "Angel Beats!", 24516],
+["Kanae", "Elfen Lied", 2326],
+["Stoltz", "Sousou no Frieren", 215256],
+["Hanzo", "Hunter x Hunter (2011)", 20677],
+["Qual", "Sousou no Frieren", 187308],
+["Karma", "Bungou Stray Dogs 3rd Season", 172022],
+["Man X", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 166167],
+["Sid Barrett", "Soul Eater", 16582],
+["Mira Nygus", "Soul Eater", 16229],
+["Ryuurou Hirotsu", "Bungou Stray Dogs 3rd Season", 132957],
+["Miki Kawai", "Koe no Katachi", 97573],
+["Hisashi Kinoshita", "Haikyuu!!", 80515],
+["Levy (Edolas)", "Fairy Tail", 47605],
+["Nemu Takara", "Ao no Exorcist", 45001],
+["Pino", "Nichijou", 43125],
+["John Titor", "Steins;Gate", 41913],
+["Takeyama", "Angel Beats!", 32480],
+["Bundai", "Samurai Champloo", 30848],
+["Fuuta de la Stella", "Katekyou Hitman Reborn!", 1760],
+["Nat", "Yakusoku no Neverland", 155218],
+["Shinobu Kawajiri", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 144599],
+["Crabrante", "One Punch Man", 134115],
+["Hilda Boreas Greyrat", "Mushoku Tensei: Isekai Ittara Honki Dasu", 118153],
+["Tizzano", "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze", 112493],
+["Former King", "No Game No Life", 105919],
+["Boh", "Sen to Chihiro no Kamikakushi", 8302],
+["Catherine", "Gintama", 7930],
+["Nishida", "Sword Art Online", 72347],
+["Romeo Conbolt", "Fairy Tail", 31143],
+["Matako Kijima", "Gintama", 2949],
+["Ryouko Hanawa", "Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai", 168153],
+["Momozou Takenaka", "Mob Psycho 100", 154046],
+["Louisa May Alcott", "Bungou Stray Dogs 3rd Season", 140166],
+["Pig God", "One Punch Man", 127451],
+["Makoto Hyuuga", "Shinseiki Evangelion", 1255],
+["Leonora Nakiri", "Shokugeki no Souma: Ni no Sara", 119607],
+["Gilbert G.P Guilford", "Code Geass: Hangyaku no Lelouch R2", 1112],
+["Tsuyu", "Noragami", 97297],
+["Mark", "JoJo no Kimyou na Bouken (TV)", 93339],
+["Yuuya Fungami", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 90611],
+["Leon", "Katekyou Hitman Reborn!", 9037],
+["Armored Gorilla", "One Punch Man", 85983],
+["Bacchus Groh", "Fairy Tail", 63903],
+["Bonolenov Ndongo", "Hunter x Hunter (2011)", 5827],
+["Halle Bullook", "Death Note", 3769],
+["Kikyou", "Katekyou Hitman Reborn!", 24446],
+["Chikusa Kakimoto", "Katekyou Hitman Reborn!", 1883],
+["Heiji Kozenigata", "Gintama", 17063],
+["Gazel Dwargo", "Tensei shitara Slime Datta Ken", 165297],
+["Leslie", "Yakusoku no Neverland", 161941],
+["Kinako", "Sousei no Onmyouji", 138562],
+["Maha Zoldyck", "Hunter x Hunter (2011)", 131816],
+["Toshikazu Hazamada", "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai", 124199],
+["N'Doul", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 120655],
+["Perugius Dola", "Mushoku Tensei: Isekai Ittara Honki Dasu", 118279],
+["Nadeshiko Kashima", "Mikakunin de Shinkoukei", 97147],
+["Risa Aoyanagi", "Psycho-Pass", 80345],
+["Pet Shop", "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders - Egypt-hen", 79629],
+["Gu-seong Choi", "Psycho-Pass", 73345],
+["Adon Coborlwitz", "Kenpuu Denki Berserk", 57715]
+];
+cast.push(...guestCast.map(row=>row[0]));
+const aliases=new Map();
+function assign(a){
+ if(!aliases.has(a.id)&&aliases.size<cast.length)aliases.set(a.id,aliases.size);
+ a.pic=aliases.get(a.id);
+ a.alias=cast[a.pic]??esc(a.name||a.role);
+ a.group=a.provider!=='Codex'&&a.provider?(a.role==='External reviewer'?'Reviewer':'Assistant'):a.parent?'Subagent':'Lead';
+ a.team=specialty(a);
+ a.job=a.team+' · '+a.role;
+}
+// Prefer a named assignment over incidental words in an update or a filename.
+const disciplines=[
+ ['Testing','#b7fa63',/test(ing|er|s)?\b|qa\b|verif(y|ication)|regression|smoke check|playtest/i],
+ ['Animation','#ff84c4',/animat|motion|rigging|keyframes?|poses?|skeleton|limbs/i],
+ ['Sound','#d9a0ff',/audio|sound|music|sfx|foley|\.wav\b/i],
+ ['Camera','#9dacf9',/camera|cinemat|framing/i],
+ ['Interface','#50e2ff',/ui\b|menus?|interface|hud\b|layout|dashboard|typography|\.css\b/i],
+ ['Visual effects','#ffc16f',/grading|effects?|vfx|particle|shader|lighting|sparks?/i],
+ ['3D art','#ff997b',/3d |mesh|model(l?ing)?\b|material|sculpt|textur/i],
+ ['Illustration','#ff82a0',/art(work|ist)?\b|illustrat|portrait|sprite|imagegen|image gen|concept art/i],
+ ['Environment','#6ae8b8',/environment|scenery|terrain|landscape|level design|stairs?|parapet|arches|architecture/i],
+ ['Documentation','#ffe990',/doc(s|umentation)?\b|readme|handoff|guide\b/i],
+ ['Research','#85c5ff',/research|explor|investigat|scout|analyst|sources/i],
+ ['Build','#ffc08d',/compile|packag|deployment|installer|build system/i],
+ ['Coding','#46f2de',/cod(e|ing|er)|engine|develop|implement|programmer|api\b|frontend|backend|input|logic|runtime|refactor|debug|script|\.([ch]pp|py|js|tsx?|cs|gd)\b/i],
+ ['Review','#c4bbff',/review|audit|inspect|critique/i],
+ ['Controls','#89f98c',/controls|controller|keybind/i],
+ ['Combat','#ff7784',/combat|encounters/i],
+ ['Design','#ffbcda',/design|mockup/i]
+];
+function specialty(a){
+ if(a.group==='Assistant')return a.topics?.[0]||'Assistant';
+ if(a.group==='Lead')return 'Lead';
+ const named=disciplines.find(([,color,pattern])=>pattern.test(a.role));
+ if(a.group==='Reviewer'){
+  return disciplines.find(([name,,pattern])=>name!=='Review'&&pattern.test(a.task))?.[0]||'Review';
+ }
+ if(named)return named[0];
+ if(a.images)return 'Illustration';
+ for(const text of [a.result,a.opening,a.task]){
+  if(!text)continue;
+  const hits=disciplines.map(([name,,pattern])=>[name,text.search(pattern)]).filter(([,i])=>i>=0);
+  const best=hits.filter(([name])=>name!=='Review').sort((x,y)=>x[1]-y[1])[0];
+  if(best)return best[0];
+ }
+ const fileHint=disciplines.find(([,color,pattern])=>pattern.test(a.files.join(' ')))?.[0];
+ if(fileHint)return fileHint;
+ return a.role&&!/^(subagent|agent|worker|default|unknown)$/i.test(a.role)?a.role.slice(0,28):'Unclassified';
+}
+function brief(text,max=78){
+ const plain=(text||'').replace(/^(?:I[’']ll|I[’']m going to|I will|I[’']ve|We[’']ll|Please)\s+/i,'')
+  .replace(/^(?:first|now|next)[, ]+/i,'').replace(/^(?:I[’']ll|I will)\s+/i,'')
+  .split(/(?<=[.!?])\s+|\s+(?:#{2,}|Built-in imagegen prompt|\|[- ]+\||(?:and )?then\b)/i)[0].trim();
+ const words=plain.length>max?plain.slice(0,max-1).replace(/\s+\S*$/,'')+'…':plain;
+ return (words.charAt(0).toUpperCase()+words.slice(1)).replace(/[,;:]$/,'');
+}
+function roster(list){
+ // The input is ordered by activity, so a long archive can never displace live agents.
+ const eligible=new Set(list.slice(0,cast.length).map(a=>a.id));
+ if(!aliases.size){
+  let previous=new Map();
+  try{previous=new Map(JSON.parse(localStorage.awCast||'[]'))}catch{}
+  const claimed=new Set();
+  for(const [id,n] of previous)if(eligible.has(id)&&Number.isSafeInteger(n)&&n>=0&&n<cast.length&&!claimed.has(n)){
+   aliases.set(id,n);claimed.add(n);
+  }
+ }
+ for(const [id,n] of aliases)if(!eligible.has(id)||n>=cast.length)aliases.delete(id);
+ const used=new Set(aliases.values());
+ let slot=0;
+ for(const a of list){
+  if(!aliases.has(a.id)&&eligible.has(a.id)){
+   while(used.has(slot))slot++;
+   aliases.set(a.id,slot);used.add(slot);
+  }
+  assign(a);
+ }
+ const saved=JSON.stringify([...aliases].filter(([id])=>eligible.has(id)));
+ if(localStorage.awCast!==saved)localStorage.awCast=saved;
+}
+let issues=[],usageModels=[],modelFocus='',roleFocus='';
+// Checked for colour-blind separation on the indigo ground. Neutral is always last.
+const modelPalette=['#5b93f0','#d9743f','#a77be8','#b98a1f','#db6ba3','#7fae4a','#cf5560','#2fa79b'];
+const neutral='#7f8bb5';
+const commandLabels={checks:'Testing & checks',builds:'Builds',writes:'Writing files',git:'Git',reads:'Inspection',network:'Network',delegations:'Delegations',misc:'Other commands'};
+const toolLabels={shell:'Terminal',patch:'Patches',visual:'Images',research:'Web research',team:'Coordination',browser:'Browser',other:'Other tools'};
+function modelLabel(model){
+ const id=model||'Unreported';
+ if(id==='muse-glimmer-1.5:30b')return 'Muse Glimmer 1.5 · 30B';
+ if(/^claude-(opus|sonnet|haiku)-/i.test(id)){
+  const [,name,...version]=id.split('-');
+  return 'Claude '+name[0].toUpperCase()+name.slice(1)+' '+version.join('.');
+ }
+ return id.replace(/^gpt-([\d.]+)-([a-z]+)$/i,(_,v,m)=>m[0].toUpperCase()+m.slice(1)+' '+v)
+ .replace(/^gemini-\d+-neon-(.*)$/i,(_,m)=>'Gemini Neon '+(m==='xhigh'?'XHigh':m[0].toUpperCase()+m.slice(1))).replace('codex-auto-review','Auto review');
+}
+function modelColor(id){
+ if(id.startsWith('muse-'))return '#a77be8';
+ if(id.toLowerCase().includes('claude'))return /opus/i.test(id)?'#e07f4c':/haiku/i.test(id)?'#b98a1f':'#db6ba3';
+ const key=['astra','neon-xhigh','sol','luna','neon-low','review','gemini'].findIndex(p=>id.includes(p));
+ return ['#5b93f0','#2fa79b','#8b79e8','#b98a1f','#7fae4a','#cf5560','#3fb59a'][key]||neutral;
+}
+function modelTag(id){
+ if(!id)return '';
+ return '<span class="modelTag" style="--tint:'+modelColor(id)+'" title="'+esc(id)+'">'+esc(modelLabel(id))+'</span>';
+}
+function workRows(list,seconds,metric){
+ const rows=[];
+ for(const a of list){
+  const local=new Map();
+  function group(model,role,kind){
+   const key=JSON.stringify([model,role,kind]);
+   if(!local.has(key)){
+    const row={a,model,role,kind,project:a.project,last:0,bins:Array(36).fill(0),...Object.fromEntries(usageFields.map(k=>[k,0])),...Object.fromEntries(Object.keys(commandLabels).map(k=>[k,0]))};
+    local.set(key,row);rows.push(row);
+   }
+   return local.get(key);
+  }
+  function tick(o,t,n){
+   o.last=Math.max(o.last,t);
+   o.bins[35-Math.floor((now-t)*36/seconds)]+=n;
+  }
+  const recent=t=>t<=now&&t>now-seconds;
+  if(!seconds){
+   for(const [model,values] of Object.entries(a.totals||{})){
+    const o=group(model,a.team||'Unclassified',a.provider);
+    usageFields.forEach((k,i)=>o[k]=values[i]||0);
+    o.last=a.last;
+   }
+   continue;
+  }
+  for(const r of a.usage||[]){
+   if(!recent(r[0]))continue;
+   const id=usageModels[r[usageFields.length+1]]||'Unreported';
+   const o=group(id,a.team||'Unclassified',a.provider||'Codex');
+   for(let i=0;i<usageFields.length;i++)o[usageFields[i]]+=r[i+1];
+   tick(o,r[0],metric==='fresh'?r[1]-r[2]:usageFields.includes(metric)?r[1+usageFields.indexOf(metric)]:0);
+  }
+  function external(t,id,kind,role,done){
+   if(!recent(t))return;
+   const o=group(id||'Unreported',role,kind);
+   o.finishes+=Number(done);
+   tick(o,t,metric==='finishes'?Number(done):0);
+  }
+  if(a.provider==='Gemini'&&!a.totals&&!a.usage?.length)external(a.last,a.model,'Gemini review',a.team||'Review',a.status==='Done');
+  for(const [t,id] of a.reviews||[])external(t,id,'Gemini helper','Delegated work',true);
+ }
+ for(const r of rows)r.fresh=r.input-r.cached;
+ return rows;
+}
+function buckets(rows,key,metric){
+ const map=new Map();
+ for(const row of rows){
+  const name=row[key];
+  if(!map.has(name))map.set(name,{name,n:0,rows:[],bins:Array(36).fill(0)});
+  const group=map.get(name);
+  group.rows.push(row);group.n+=row[metric];
+  row.bins.forEach((n,i)=>group.bins[i]+=n);
+ }
+ return [...map.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name));
+}
+const sumField=(rows,k)=>rows.reduce((n,r)=>n+r[k],0);
+function pct(n,total){
+ if(!n||!total)return '0%';
+ if(n===total)return '100%';
+ return n/total<.001?'<0.1%':n/total>.999?'>99.9%':+(100*n/total).toFixed(1)+'%';
+}
+function pie(groups,key,title,unit){
+ const total=sumField(groups,'n');
+ let data=groups.filter(g=>g.n);
+ const extra=key!=='model'&&data.length>5;
+ if(extra)data=[...data.slice(0,4),{name:'Remaining roles',n:sumField(data.slice(4),'n'),other:true}];
+ let start=0,stops=[],legend='';
+ data.forEach(({name,n,other},i)=>{
+  const color=other?neutral:key==='model'?modelColor(name):teamColor(name);
+  const label=other?(key==='model'?'Other models':'Other roles'):key==='model'?modelLabel(name):name;
+  const end=start+360*n/total;
+  stops.push(color+' '+start+'deg '+end+'deg');start=end;
+  const attr=other?'disabled':'data-focus-'+key+'="'+esc(name)+'"';
+  legend+='<button '+attr+' title="'+esc(label+' · '+number(n)+' '+unit)+'"><i style="background:'+color+'"></i><span class="clip">'+esc(label)+'</span><b>'+compact(n)+'</b><small>'+esc(pct(n,total))+'</small></button>';
+ });
+ return '<section class="pie"><h3>'+title+'</h3><div class="pieBody"><div class="ring" style="--pie:'+(total?'conic-gradient('+stops.join(',')+')':'rgb(196 210 255/.12)')+'"><strong title="'+number(total)+'">'+(total?compact(total):'—')+'</strong><small>'+esc(unit)+'</small></div><div class="key">'+(legend||'<small>No recorded '+esc(unit)+' in this window</small>')+'</div></div></section>';
+}
+function tempo(groups,seconds,unit){
+ const totals=Array.from({length:36},(_,i)=>groups.reduce((s,g)=>s+g.bins[i],0));
+ const peak=Math.max(1,...totals);
+ const bars=totals.map((n,i)=>{
+  const title=clock(now-Math.round((36-i)*seconds/36))+' · '+number(n)+' '+unit+'\n'+groups.filter(g=>g.bins[i]).map(g=>modelLabel(g.name)+' '+number(g.bins[i])).join('\n');
+  return '<div title="'+esc(title)+'">'+groups.map(g=>g.bins[i]?'<i style="height:'+100*g.bins[i]/peak+'%;background:'+modelColor(g.name)+'"></i>':'').join('')+'</div>';
+ }).join('');
+ return '<section class="tempo"><h3>Over time <small>'+(seconds>=3600?seconds/2160%1===0?seconds/2160+' min':elapsed(seconds/36):'8.3s')+' / bar</small></h3><div class="hist" role="img" aria-label="Peak '+Math.max(...totals)+' '+unit+' per interval">'+bars+'</div><div class="axis"><span>'+clock(now-seconds).slice(0,5)+'</span><span>Now</span></div></section>';
+}
+function actionMix(models){
+ const categories=Object.keys(commandLabels);
+ const bars=models.filter(g=>sumField(g.rows,'commands')).map(g=>{
+  const total=sumField(g.rows,'commands');
+  const parts=categories.map((key,i)=>{
+   const value=sumField(g.rows,key);
+   return value?'<i style="width:'+100*value/total+'%;background:'+modelPalette[i]+'" title="'+commandLabels[key]+' · '+number(value)+' ('+esc(pct(value,total))+')"></i>':'';
+  }).join('');
+  return '<div class="actionBar">'+modelTag(g.name)+'<div>'+parts+'</div><strong>'+number(total)+'</strong></div>';
+ }).join('');
+ if(!bars)return '';
+ return '<h2>Command mix</h2><div class="distKey">'+categories.map((k,i)=>'<span><i style="background:'+modelPalette[i]+'"></i>'+commandLabels[k]+'</span>').join('')+'</div>'+bars+'<small>Each bar shows the share of that model’s commands. Types are estimated from command names.</small>';
+}
+function historySummary(rows){
+ const total=k=>number(sumField(rows,k));
+ return '<section class="historySum"><h3>All recorded</h3>'+[...new Set(rows.map(r=>r.model))].map(modelTag).join(' ')+
+ '<p>'+total('finishes')+' completions · '+total('calls')+' calls</p><small>'+(sumField(rows,'samples')?total('fresh')+' fresh input · '+total('cached')+' cache reads · '+total('output')+' output':'No token reports')+'</small></section>';
+}
+function providerMark(i){
+ const paths=[
+ '<path d="M13 3 4 16l9 13M23 3l9 13-9 13M21 8l-6 16" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/>',
+ '<path d="M18 0Q20 14 34 16Q20 18 18 32Q16 18 2 16Q16 14 18 0"/>',
+ Array.from({length:14},(_,i)=>'<rect x="16.6" y="1" width="2.8" height="16" rx="1" transform="rotate('+i*360/14+' 18 16)"/>').join(''),
+ [9,21,30,17,25,11].map((h,i)=>'<rect x="'+(3+i*5.5)+'" y="'+(16-h/2)+'" width="3.3" height="'+h+'" rx="1.65"/>').join('')
+ ];
+ return '<svg class="providerMark" aria-hidden="true" viewBox="0 0 36 32" fill="currentColor">'+paths[i]+'</svg>';
+}
+function providerView(list){
+ const active=list.filter(a=>a.status==='Active');
+ const selected=$('provider').value;
+ const cards=['Codex','Gemini','Claude','Muse'].map((provider,i)=>{
+  const pool=agents.filter(a=>a.provider===provider);
+  const live=pool.filter(a=>a.status==='Active');
+  const last=pool.reduce((a,b)=>!a||a.last<b.last?b:a,null);
+  const models=[...new Set((live.length?live:pool.slice().sort((a,b)=>b.last-a.last)).map(a=>modelLabel(a.model)))].slice(0,3);
+  const {totals}=measure(pool,86400);
+  const n=totals.finishes||0;
+  const activity=n?number(n)+[' turns',' replies',' finished',' steps'][i]:totals.calls?number(totals.calls)+' calls':'No completions';
+  const title=models.join(' · ')||('Waiting for local '+(i===2?'Claude Code transcripts':'records'));
+  const bins=Array(30).fill(0);
+  for(const a of pool)for(const row of a.usage||[]){
+   const b=29-Math.floor((now-row[0])/2880);
+   if(b>=0&&b<30)bins[b]+=row[usageFields.indexOf('finishes')+1];
+  }
+  const peak=Math.max(1,...bins);
+  return '<button data-source="'+provider+'" title="'+esc(title+' · All projects · Filter by '+provider)+'" aria-pressed="'+(selected===provider)+'" style="--source:'+['#5b93f0','#2fa79b','#e07f4c','#a77be8'][i]+'">'+
+    providerMark(i)+'<strong>'+provider+'</strong><b class="'+(live.length?'lit':'')+'">'+live.length+' live</b>'+
+    '<div class="sourceMeta">'+(last?activity+' · 24h':'No local records')+'</div><div class="micro" aria-hidden="true">'+bins.map(n=>'<i style="height:'+Math.max(6,n*100/peak)+'%;opacity:'+(n?1:.26)+'"></i>').join('')+'</div></button>';
+ }).join('');
+ swap('sources','<div class="sourceGrid">'+cards+'</div>'+(issues.length?'<small>Read error — '+esc(issues.join(', '))+'</small>':''));
+ $('onDuty').textContent=active.length;
+ const day=new Date(now*1000);
+ $('dateLabel').textContent=day.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+ $('localClock').textContent=clock(now).slice(0,5);
+ $('station').textContent=active.length+' working across '+new Set(active.map(a=>a.project)).size+(new Set(active.map(a=>a.project)).size===1?' project':' projects');
+ const rows=active.map(a=>{
+  const role=a.team==='Unclassified'?a.role:a.team;
+  const update=a.events?.find(e=>e.time>=a.started&&e.kind==='update')?.text;
+  const label=a.provider==='Codex'?(update||a.focus?.latest||a.task||a.activity):a.activity;
+  return '<button class="watchRow"'+ref(a)+'>'+face(a)+'<div class="watchBody"><div class="watchName"><strong>'+a.alias+'</strong>'+modelTag(a.model)+'<span class="watchRole" style="color:'+teamColor(role)+'">'+esc(role)+'</span></div><div class="watchTask">'+esc(brief(label,114))+'</div></div><div class="watchTime"><b>'+esc(a.project)+'</b><small>'+elapsed(now-a.started)+'</small></div></button>';
+ }).join('');
+ swap('liveCrew',rows||'<div class="idle">No active workers in this view. <button class="link" data-tab="models">Browse history ↗</button></div>');
+}
+function modelView(list){
+ const seconds=Number($('range').value),metric=$('metric').value;
+ const unit=$('metric').selectedOptions[0].text.toLowerCase();
+ providerView(list);
+ if(view==='home')return;
+ const rows=workRows(list,seconds,metric);
+ const scoped=rows.filter(r=>(!modelFocus||r.model===modelFocus)&&(!roleFocus||r.role===roleFocus));
+ const models=buckets(scoped,'model',metric),roles=buckets(scoped,'role',metric);
+ const helpers=scoped.filter(r=>r.a.statusOnly);
+ const count=sumField(helpers,'finishes');
+ const jobs=new Set(scoped.map(r=>r.a.project)).size;
+ $('windowScope').textContent=jobs+' project'+(jobs===1?'':'s')+' · '+models.length+' model'+(models.length===1?'':'s')+' · '+count+' status-only completion'+(count===1?'':'s');
+ swap('lensFilter',modelFocus||roleFocus?'<button data-clear-lens="yes">Clear chart filter × &nbsp; '+esc([modelFocus&&modelLabel(modelFocus),roleFocus].filter(Boolean).join(' / '))+'</button>':'');
+ swap('rings',pie(models,'model','By model',unit)+pie(roles,'role','By role',unit)+(seconds?tempo(models,seconds,unit):historySummary(scoped)));
+ if(view!=='models')return;
+ const workers=list.filter(a=>(!roleFocus||a.team===roleFocus)&&(!modelFocus||a.model===modelFocus||Object.hasOwn(a.totals||{},modelFocus)))
+  .sort((a,b)=>Number(b.status==='Active')-Number(a.status==='Active')||b.last-a.last);
+ const visible=expanded.has('history')?workers:workers.slice(0,12);
+ swap('workerIndex','<h2>Worker history · '+number(workers.length)+'</h2><small>All recorded sessions · latest activity first · search by model, topic or project</small><div class="ranked">'+
+  visible.map(a=>'<button class="row"'+ref(a)+'>'+face(a)+'<div class="grow"><b>'+a.alias+'</b> '+modelTag(a.model)+' <small>'+esc(a.project)+'</small><div class="clip">'+esc(brief(a.result||a.activity,115))+'</div></div><small>'+esc(a.status)+' · '+age(a.last)+'</small></button>').join('')+'</div>'+
+  (workers.length>12?'<button class="link" data-expand="history">'+(visible.length===12?'Show all workers':'Show fewer')+'</button>':''));
+ swap('workMix',actionMix(models));
+ const columns=['finishes','calls','commands','edits','images','fresh','cached','output'];
+ const headings=['Finished','Calls','Commands','Edits','Images','Fresh in','Cached','Output'];
+ const head='<div class="modelLine tableHead"><span>Model</span>'+headings.map(h=>'<span>'+h+'</span>').join('')+'<span>Nonzero exits</span></div>';
+ const body=models.map(g=>{
+  const t=k=>sumField(g.rows,k),reported=g.rows.some(r=>!r.a.statusOnly),shell=g.rows.some(r=>r.kind==='Codex');
+  const values=columns.map(k=>{
+   const available=k==='finishes'||(reported&&(shell||!['commands','edits','images'].includes(k))&&(!['fresh','cached','output'].includes(k)||t('samples')));
+   return available?'<span title="'+number(t(k))+'">'+compact(t(k))+'</span>':'<span class="na">—</span>';
+  }).join('');
+  return '<button class="modelLine" data-focus-model="'+esc(g.name)+'"><span>'+modelTag(g.name)+'</span>'+values+'<span>'+(t('commands')?t('errors')+' / '+number(t('commands')):'—')+'</span></button>';
+ }).join('');
+ swap('modelRows','<h2>Model comparison</h2><div class="wide">'+head+body+'</div><small>Select a model to isolate its work. A dash means no measurement. Completions include turns and successful helper jobs.</small>');
+ const matrix=(title,items,cell,dimension)=>{
+  const clickable=dimension==='role'||dimension==='project';
+  const isCommand=dimension==='command';
+  const labels=isCommand?commandLabels:toolLabels;
+  const max=Math.max(1,...items.flatMap(x=>models.map(g=>cell(x,g))));
+  return '<h2>'+title+'</h2><div class="wide"><table><thead><tr><th>'+ (clickable?esc(unit):isCommand?'Commands':'Tool calls')+'</th>'+models.map(g=>'<th>'+modelTag(g.name)+'</th>').join('')+'</tr></thead><tbody>'+items.map(x=>'<tr><th>'+(clickable?'<button '+(dimension==='role'?'data-focus-role':'data-project')+'="'+esc(x)+'">'+esc(x)+'</button>':esc(labels[x]))+'</th>'+models.map(g=>{
+    const n=cell(x,g),empty=isCommand&&g.rows.every(r=>r.kind!=='Codex')||g.rows.every(r=>r.a.statusOnly)&&(!clickable||metric!=='finishes')||
+      clickable&&['output','fresh','cached'].includes(metric)&&!g.rows.some(r=>r.samples);
+    return '<td style="--tone:'+modelColor(g.name)+';--weight:'+Math.round(55*Math.sqrt(n/max))+'%">'+(empty?'—':number(n))+'</td>';
+   }).join('')+'</tr>').join('')+'</tbody></table></div>';
+ };
+ swap('cross',models.length?matrix('Work by role',roles.filter(g=>g.n).map(g=>g.name),(x,g)=>sumField(g.rows.filter(r=>r.role===x),metric),'role'):'');
+ swap('projectBreakdown',models.length?matrix('Projects by model',buckets(scoped,'project',metric).map(g=>g.name),(x,g)=>sumField(g.rows.filter(r=>r.project===x),metric),'project'):'');
+ swap('commandBreakdown',models.length?matrix('Command types',Object.keys(commandLabels),(x,g)=>sumField(g.rows,x),'command'):'');
+ swap('toolBreakdown',models.length?matrix('Tools used',Object.keys(toolLabels),(x,g)=>sumField(g.rows,x),'tool'):'');
+ const ranked=scoped.filter(r=>r[metric]>0).sort((a,b)=>b[metric]-a[metric]||b.last-a.last);
+ swap('modelTasks','<h2>Agents by '+esc(unit)+'</h2><div class="ranked">'+(ranked.length?'':'<p>No matching agents with this metric.</p>')+ranked.map(r=>'<button class="row"'+ref(r.a)+'>'+face(r.a)+'<div class="grow"><b>'+esc(r.a.alias)+'</b> '+modelTag(r.model)+' <small>'+esc(r.role)+' · '+esc(r.a.project)+'</small><div class="clip">'+esc(r.kind==='Gemini helper'?'Successful delegation · requesting agent shown':workLine(r.a))+'</div></div><strong>'+(r.a.statusOnly&&metric!=='finishes'?'—':number(r[metric]))+'</strong></button>').join('')+'</div>');
+}
+$('metric').onchange=$('range').onchange=()=>render();
+const teamColors={Drafting:'#bdbaff',Critique:'#ffc78e',Revision:'#f4a8d9',Evaluation:'#95efdb',Lead:'#ffce76',Unclassified:'#afc2cd',...Object.fromEntries(disciplines.map(([k,c])=>[k,c]))};
+function teamColor(team){
+ // Soften the role colours so they sit in the same evening light.
+ if(Object.hasOwn(teamColors,team))return 'color-mix(in oklab,'+teamColors[team]+' 62%,#5a68a8)';
+ const hue=Array.from(team).reduce((n,c)=>(n*31+c.charCodeAt(0))%360,0);
+ return 'hsl('+hue+' 48% 64%)';
+}
+function badge(a,model=a.model){
+ const label=a.team==='Unclassified'&&!/^(subagent|worker|default|agent)$/i.test(a.role)?a.role:a.team;
+ const review=a.team!=='Review'&&(a.group==='Reviewer'||/audit|review/i.test(a.role));
+ return modelTag(model)+'<span class="badge" title="'+esc(a.job)+'" style="--role:'+teamColor(a.team)+'">'+esc(label)+(review?' review':'')+'</span>';
+}
+function series(i){
+ return i<9?['Dragon Ball','Girls’ Last Tour','Attack on Titan','Girls’ Last Tour','Dragon Ball','Attack on Titan','Dragon Ball','Attack on Titan','Dragon Ball'][i]:
+ i<34?'Dragon Ball':i<59?'Naruto':i<74?'Bleach':i<84?'Fullmetal Alchemist':i<94?'Attack on Titan':i<109?'Demon Slayer':i<119?'Jujutsu Kaisen':i<originalCount?'My Hero Academia':guestCast[i-originalCount]?.[1]||'Archived agent';
+}
+function face(a,nap=false){
+ const i=a.pic;
+ if(i===undefined)return '';
+ const j=i-originalCount;
+ // Keep a square around the face, leaving eight pixels of headroom.
+ const style=j<0?'--x:'+100*(i%12)/11+'%;--y:'+100*(945+140*Math.floor(i/12))/2485+'%':
+  'background-image:url(/cast.jpg);background-size:4000% auto;--x:'+100*(j%40)/39+'%;--y:'+100*(8+124*Math.floor(j/40))/(3968-84)+'%';
+ return '<div class="face" title="'+esc(a.alias+' · '+series(i))+'" style="'+style+'">'+(nap?'<span class="zz">Zzz</span>':'')+'</div>';
+}
+const rank={Active:0,Quiet:1,Unknown:2,Done:3,Stopped:3};
+const finished=e=>e.kind==='done'||(e.kind==='finish'&&e.text==='Finished');
+const asleep=a=>['Done','Stopped'].includes(a.status);
+// Use the registered name as the persistent key even when a game is renamed.
+let gameTitles=new Map();
+function projectKey(label){
+ for(const [project,title] of gameTitles){
+  if(label===title+' ('+project+')')return project;
+ }
+ return label;
+}
+function refreshTitles(titles,selection,registered){
+ let key=projectKey(selection);
+ // Migrate previously saved display labels after a reload.
+ if(key&&!registered.has(key)){
+  const matches=[...registered].filter(p=>key.endsWith(' ('+p+')'));
+  if(matches.length===1)key=matches[0];
+ }
+ gameTitles=new Map(Object.entries(titles||{}));
+ return projectLabel(key);
+}
+function projectLabel(project){
+ const title=gameTitles.get(project);
+ return title?title+' ('+project+')':project;
+}
+function normalize(a){
+ a.project=projectLabel(a.project);
+ // Some older servers infer completion after a silent final answer.
+ if(!a.archived&&a.status==='Done'&&!a.events.some(e=>e.time>=a.started&&finished(e)))a.status='Unknown';
+ return a;
+}
+const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+function elapsed(s){
+ s=Math.max(0,Math.floor(s));
+ if(s>=86400)return Math.floor(s/86400)+'d';
+ if(s>=3600)return Math.floor(s/3600)+'h '+Math.floor(s/60)%60+'m';
+ if(s>=60)return Math.floor(s/60)+'m '+s%60+'s';
+ return s+'s';
+}
+const age=t=>now-t<5?'now':elapsed(now-t)+' ago';
+const ref=a=>' data-id="'+esc(a.id)+'"';
+let now=0,agents=[],byId=new Map(),selected='',selectedFinish=null,paused=false,mode='',expanded=new Set(),seen=new Set(),previousFeed=new Set(),lastSync=0;
+const results=new Map();
+function swap(id,html){
+ const el=$(id);
+ if(el.saved===html)return;
+ const active=el.contains(document.activeElement)?document.activeElement.closest('button')?.dataset:null;
+ el.innerHTML=html;el.saved=html;
+ if(active&&Object.keys(active).length)[...el.querySelectorAll('button')].find(b=>Object.keys(active).every(k=>b.dataset[k]===active[k]))?.focus({preventScroll:true});
+}
+function matches(a,ignoreProvider=false,allProjects=false){
+ const q=$('search').value.trim().toLowerCase();
+ return (allProjects===true||!$('project').value||a.project===$('project').value)&&(ignoreProvider===true||!$('provider').value||a.provider===$('provider').value)&&(!$('role').value||a.team===$('role').value)&&
+ (!q||[a.alias,a.job,modelLabel(a.model),...Object.keys(a.totals||{}).map(modelLabel),...(a.reviews||[]).map(r=>modelLabel(r[1])),a.goal?.title,a.focus?.title,a.opening,a.focus?.latest,...(a.goal?.milestones||[]).map(s=>s.title),a.name,a.task,a.project,a.result,a.model,a.activity,a.id,...a.files].join(' ').toLowerCase().includes(q));
+}
+function stats(a){
+ return '<div class="stats sub">'+[['tool',a.calls,'tool calls'],['cmd',a.commands,'commands'],['file',a.files.length,'files seen']].map(([i,n,l])=>'<span>'+icon(i)+n+' '+l+'</span>').join('')+'</div>';
+}
+function objective(a){
+ if(!a.focus||!a.opening)return a.focus?.title;
+ // Preserve compound objectives. A promise to keep something unchanged is often context.
+ const sentences=a.opening.split(/(?<=[.!?])\s+/);
+ const action=sentences.find(x=>/^(?:I[’']ll|I will|We[’']ll|We will)\s+(?!keep\b|leave\b|preserve\b|use the\b)/i.test(x));
+ const raw=action&&/^(?:keep|leave|preserve|use the)\b/i.test(a.focus.title)?action:a.focus.title;
+ const text=raw.replace(/^(?:I[’']ll|I will|We[’']ll|We will)\s+/i,'');
+ return text.charAt(0).toUpperCase()+text.slice(1);
+}
+function taskTitle(a){
+ const updates=a.events.filter(e=>e.time>=a.started&&e.kind==='update');
+ const first=updates.length&&updates[0].text===a.task?updates.at(-1).text:a.task||a.activity;
+ return esc(a.focus?objective(a):brief(a.opening||first,96));
+}
+// Match a worker to the parent turn that was open when the worker started.
+// Retained history can be partial. Never guess a missing start from the next turn.
+function taskGroups(list,history){
+ const turns=new Map(),groups=[];
+ function add(a,start,end,status,item){
+  const turn={a,start,end,status,item,members:[],key:a.id+'@'+(item?item.e.time:start)};
+  if(!turns.has(a.id))turns.set(a.id,[]);
+  turns.get(a.id).push(turn);
+ }
+ for(const a of list){
+  if(a.status!=='Done')add(a,a.started,a.status==='Stopped'?a.last:Infinity,a.status,null);
+ }
+ for(const item of history){
+  const {a,e}=item;
+  add(a,item.start||0,e.time,'Done',item);
+ }
+ for(const candidates of turns.values())candidates.sort((x,y)=>y.start-x.start);
+ for(const candidates of turns.values())for(const node of candidates){
+  let root=node;
+  const visited=new Set([node.a.id]);
+  while(root.start&&root.a.parent&&!visited.has(root.a.parent)){
+   const parent=turns.get(root.a.parent)?.find(p=>p.start&&p.start<=root.start&&root.start<=p.end);
+   if(!parent)break;
+   visited.add(parent.a.id);root=parent;
+  }
+  if(root===node)groups.push(node);
+  else root.members.push(node);
+ }
+ for(const g of groups){
+  // A follow-up reopens one worker. Keep the earlier deliveries on that row.
+  const unique=new Map();
+  for(const m of g.members){
+   const prior=unique.get(m.a.id);
+   if(!prior)unique.set(m.a.id,m);
+   else if(m.item)(prior.previous??=[]).push(m.item);
+  }
+  g.members=[...unique.values()];
+  g.members.sort((a,b)=>rank[a.status]-rank[b.status]||(b.item?.e.time||b.a.last)-(a.item?.e.time||a.a.last));
+  g.active=[g,...g.members].some(x=>x.status==='Active');
+  g.last=Math.max(...[g,...g.members].map(x=>x.item?.e.time||x.a.last));
+ }
+ return groups.sort((a,b)=>b.last-a.last);
+}
+function workLine(a,item){
+ if(a.provider==='Muse')return brief(item?.result||a.activity,95);
+ if(a.provider==='Gemini'||a.provider==='Claude')return brief(item?.result||[a.task,a.result!==a.task?a.result:''].filter(Boolean).join(' · '),95);
+ const text=item?.result||a.opening||a.task||a.activity;
+ if(!text||text==='[link]')return 'Summary unavailable';
+ return brief(text.replace(/ · Exit 0$/,''),68);
+}
+function lanes(members,root){
+ const teams=new Map();
+ for(const m of members){
+  if(!teams.has(m.a.team))teams.set(m.a.team,[]);
+  teams.get(m.a.team).push(m);
+ }
+ return [...teams].map(([team,rows])=>{
+  const cards=rows.map(({a,item,status,previous=[]})=>{
+   const parent=a.parent!==root.id?byId.get(a.parent):null;
+   const result=workLine(a,item);
+   const subject=a.role&&a.team!=='Unclassified'&&a.team!==a.role&&!/^(subagent|worker|default|external reviewer|agent)$/i.test(a.role)?
+    a.role.replace(/(.+)(qa|ui|audit|art)$/i,(_,name,end)=>name+' '+(end.length===2?end.toUpperCase():end)):'';
+
+   const previousRows=previous.map(x=>'<button class="earlier"'+ref(a)+' data-finish="'+x.e.time+'">✓ Earlier · '+esc(brief(x.result))+'</button>').join('');
+   return '<button class="worker"'+ref(a)+(item?' data-finish="'+item.e.time+'"':'')+'>'+face(a)+
+    '<div class="grow"><div class="row"><strong class="clip">'+a.alias+'</strong>'+badge(a,item?.e?.model||a.model)+'</div>'+
+    '<div class="lines">'+(subject?'<b style="color:var(--role)">'+esc(subject)+' · </b>':'')+esc(result)+'</div>'+
+    (parent?'<div class="sub clip">via '+parent.alias+'</div>':'')+'</div>'+
+    '<div class="label '+status+'">'+(item?'✓ Done':esc(status))+'<br><time>'+age(item?.e.time||a.last)+'</time></div></button>'+previousRows;
+  }).join('');
+  return '<div class="lane" style="--role:'+teamColor(team)+'"><div class="lanehead label">'+esc(team)+' · '+rows.filter(x=>x.item).length+' / '+rows.length+'</div>'+cards+'</div>';
+ }).join('');
+}
+const folded=new Set(),bars=new Map();
+let liveOnly=false;
+function teamPanel(g){
+ const kids=g.members;
+ if(!kids.length)return '';
+ const n=kids.filter(x=>x.item).length;
+ const percent=100*n/kids.length;
+ const was=bars.get(g.key)??percent;
+ bars.set(g.key,percent);
+ const closed=folded.has(g.key)!==(!g.active&&kids.length>4);
+ return '<div class="team"><button class="teamhead row" data-fold="'+esc(g.key)+'" aria-expanded="'+!closed+'">'+
+ '<b class="grow">Crew progress</b><span>'+n+' / '+kids.length+' workers done</span><strong>'+Math.floor(percent)+'%</strong> '+(closed?'＋':'−')+'</button>'+
+ '<div class="track" role="progressbar" aria-label="Crew progress" aria-valuenow="'+n+'" aria-valuemax="'+kids.length+'"><i style="--from:'+was+'%;width:'+percent+'%"></i></div>'+
+ (closed?'':lanes(liveOnly&&g.active?kids.filter(x=>!x.item):kids,g.a))+'</div>';
+}
+function hero(g){
+ const a=g.a;
+ const latest=a.events.find(e=>e.time>=a.started&&e.kind==='update');
+ const lead=g.item?job(g.item):'<button class="hero"'+ref(a)+'><div class="row">'+face(a)+'<div class="grow">'+
+ '<div class="tag"><i class="dot"></i><span class="clip">'+esc(a.project)+'</span><span class="grow"></span>'+esc(a.status)+' · '+elapsed(now-a.started)+'</div>'+
+ '<div class="title lines">'+taskTitle(a)+'</div><div class="sub"><strong>'+a.alias+'</strong> '+badge(a)+' · '+esc(a.provider)+'</div></div></div>'+
+ '<div class="report">'+(!g.members.length&&a.status==='Active'?'<div class="track" role="progressbar" aria-label="In progress"><i class="moving"></i></div>':'')+
+ (latest&&latest.text!==a.activity?'<p class="lines">'+esc(brief(latest.text,95))+'</p>':'')+'<p class="lines">'+esc(brief(a.activity,84))+'</p>'+(a.statusOnly?'':stats(a))+'</div></button>';
+ return '<div class="mission">'+lead+teamPanel(g)+'</div>';
+}
+function job({a,e,result},quiet=false){
+ const summary=brief(result,94).split(/\s+(?:#{2,}|Built-in imagegen prompt|\|[- ]+\|)/i)[0];
+ return '<button class="job"'+ref(a)+(quiet?'':' data-finish="'+e.time+'"')+'>'+face(a)+'<div class="grow"><div class="row"><span class="label clip grow">'+esc(quiet?a.status+' · '+a.project:a.project)+'</span><time>'+age(e.time)+'</time></div>'+
+ '<div class="title lines">'+esc(summary)+'</div><div class="sub clip">'+a.alias+' '+badge(a,e.model||a.model)+' · '+esc(a.provider)+'</div></div>'+icon(quiet?'clock':'check','check')+'</button>';
+}
+function sleeping(list){
+ const teams=new Map();
+ for(const a of list){
+  if(!teams.has(a.team))teams.set(a.team,[]);
+  teams.get(a.team).push(a);
+ }
+ return [...teams].map(([k,team])=>'<div class="lanehead label" style="--role:'+teamColor(k)+'">'+esc(k)+' · '+team.length+'</div><div class="naps">'+team.map(nap).join('')+'</div>').join('');
+}
+function nap(a){
+ return '<button class="nap"'+ref(a)+'>'+face(a,true)+'<div class="grow"><b class="clip" style="display:block">'+a.alias+'</b><div class="sub clip">'+badge(a)+'</div><div class="sub clip">'+(a.status==='Stopped'?'Interrupted · ':'')+esc(a.project)+'</div></div></button>';
+}
+function timeline(list){
+ return list.flatMap(a=>a.events.map((e,i)=>({a,e,i,key:JSON.stringify([a.id,e.time,e.kind,e.text])}))).sort((x,y)=>y.e.time-x.e.time);
+}
+function completed(log){
+ const keys=new Set(),out=[];
+ for(const item of log){
+  const {a,e,i,key}=item;
+  if(!finished(e)||keys.has(key))continue;
+  keys.add(key);
+  const older=a.events[i+1];
+  const boundary=a.events.slice(i+1).find(x=>['start','assignment','finish'].includes(x.kind));
+  item.start=e.time>=a.started?a.started:boundary&&boundary.kind!=='finish'?boundary.time:0;
+  item.result=a.provider==='Muse'||a.statusOnly?e.text:a.provider!=='Codex'&&a.provider?[...new Set([a.task,e.text])].join(' · '):older?.kind==='result'?older.text:e.time>=a.started?a.result||'Finished without a published summary':'Turn completed';
+  out.push(item);
+ }
+ return out;
+}
+function eventMatches(e,kind){
+ switch(kind){
+  case 'progress':return ['assignment','update','result','start'].includes(e.kind)||finished(e);
+  case 'finished':return finished(e);
+  case 'files':return ['file','image'].includes(e.kind);
+  case 'issues':return ['error','failed','timeout'].includes(e.kind)||e.kind==='finish'&&!finished(e);
+  default:return true;
+ }
+}
+$('eventKind').onchange=()=>{paused=false;togglePause();$('feed').scrollTop=0;render()};
+function feed(log){
+ if(paused)return;
+ const events=log.filter(x=>eventMatches(x.e,$('eventKind').value)).slice(0,55);
+ swap('feed',events.map(({a,e,key})=>{
+  const done=finished(e),fresh=previousFeed.size&&!previousFeed.has(key);
+  const color=done?'ice':['error','finish','failed','timeout'].includes(e.kind)?'rose':'muted';
+  return '<button class="event '+(fresh?'new':'')+'"'+ref(a)+'>'+face(a)+'<div class="grow"><div class="row"><b class="clip grow">'+a.alias+'</b>'+badge(a,e.model||a.model)+'<time>'+clock(e.time)+'</time></div><p class="lines">'+esc(done?'✓ '+brief(a.provider!=='Codex'?e.text:a.events[a.events.indexOf(e)+1]?.kind==='result'?a.events[a.events.indexOf(e)+1].text:'Task completed'):brief(e.text,88))+'</p><div class="clip sub"><span class="label" style="color:var(--'+color+')">'+esc(done?'Done':e.kind)+'</span> · '+esc(a.project)+'</div></div></button>';
+ }).join('')||'<div class="empty">No matching events in recent history</div>');
+ previousFeed=new Set(events.map(x=>x.key));
+}
+let period=[60,300,3600,86400].includes(Number(localStorage.awWindow))?Number(localStorage.awWindow):300,usageFields=[];
+const compact=n=>n.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:2});
+const number=n=>n.toLocaleString('en-US');
+function measure(list,seconds=period){
+ const totals=Object.fromEntries(usageFields.map(f=>[f,0]));
+ const series=Object.fromEntries(['tokens','commands','calls','output','cached'].map(k=>[k,Array(30).fill(0)]));
+ let covered=0;
+ for(const a of list){
+  let counted=false;
+  for(const [t,...values] of a.usage||[]){
+   const age=now-t;
+   if(age<0||age>=seconds)continue;
+   const bin=29-Math.floor(age*30/seconds);
+   usageFields.forEach((field,i)=>{
+    totals[field]+=values[i];
+    if(series[field])series[field][bin]+=values[i];
+    if(field==='input'||field==='output')series.tokens[bin]+=values[i];
+    if(field==='samples'&&values[i])counted=true;
+   });
+  }
+  if(counted)covered++;
+ }
+ totals.tokens=totals.input+totals.output;
+ totals.fresh=totals.input-totals.cached;
+ series.fresh=series.tokens.map((n,i)=>n-series.output[i]-series.cached[i]);
+ return {totals,series,covered};
+}
+function spark(values,windowSize=period){
+ const peak=Math.max(1,...values);
+ return '<svg viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden="true">'+values.map((v,i)=>{
+  const height=v?Math.max(2,44*v/peak):1;
+  return '<rect x="'+(i*10)+'" width="7" y="'+(46-height)+'" height="'+height+'" rx="1" opacity="'+(v?1:0.18)+'"><title>'+number(v)+' in '+windowSize/30+'s</title></rect>';
+ }).join('')+'</svg>';
+}
+function charts(list){
+ if(!usageFields.length){swap('charts','<p class="empty">Waiting for usage counters</p>');return}
+ const measured=list;
+ const {totals:t,series,covered}=measure(measured);
+ const metrics=[['fresh','Fresh input / s'],['tokens','Total tokens / s'],['output','Output tokens / s'],['commands','Commands / s'],['calls','Tool calls / s']];
+ const graphs=metrics.map(([k,label])=>{
+  const unknown=!covered&&(k==='tokens'||k==='output'||k==='fresh');
+  const rate=t[k]/period;
+  const value=rate===0?'0':rate<.001?'<0.001':rate.toLocaleString('en-US',{maximumFractionDigits:rate<1?3:1});
+  return '<div class="graph"><div class="label">'+label+'</div><strong>'+(unknown?'—':value)+'</strong>'+spark(series[k])+'<small>'+(unknown?'No token reports':number(t[k])+' total')+'</small></div>';
+ }).join('');
+ const tokens=covered?'<div class="mix">'+[['fresh','Fresh input','#5b93f0'],['cached','Cached input','#2fa79b'],['output','Output','#a77be8']].map(([key,label,color])=>'<span><i style="background:'+color+'"></i>'+label+' <b>'+number(t[key])+'</b></span>').join('')+
+ '<span>'+Math.round(100*t.cached/Math.max(1,t.input))+'% input cached</span></div>':'';
+ const counts=[['finishes','turns finished'],['edits','file edits'],['images','images'],['errors','nonzero exits']].map(([k,label])=>'<span><b>'+number(t[k])+'</b> '+label+'</span>').join('');
+ swap('charts','<div class="graphs">'+graphs+'</div>'+tokens+'<div class="mix">'+counts+'</div><div class="basis">Window averages · '+period/30+'s per bar · '+covered+' agents reported tokens · Total includes cache reads. Reported local usage across selected providers. Token counts do not measure cost or remaining quota.</div>');
+ if($('breakdown').open){
+  const rows=measured.map(a=>({a,t:measure([a]).totals})).filter(x=>x.t.samples||x.t.calls||x.t.commands).sort((x,y)=>y.t.tokens-x.t.tokens);
+  swap('leaders','<div class="ledger"><div class="usageRow label"><span>Agent / project</span><span>Tokens</span><span>Fresh in</span><span>Out</span><span>Calls</span><span>Cmds</span></div>'+rows.map(({a,t})=>'<button class="usageRow"'+ref(a)+'><span class="clip">'+a.alias+' · '+esc(a.project)+'</span>'+['tokens','fresh','output','calls','commands'].map((k,i)=>'<span title="'+number(t[k])+'">'+(!t.samples&&i<3?'—':compact(t[k]))+'</span>').join('')+'</button>').join('')+'</div>');
+ }
+}
+function crewForecast(workers){
+ const active=workers.filter(w=>w.status==='Active');
+ if(!workers.length||!active.length||workers.some(w=>!['Active','Done'].includes(w.status)))return null;
+ const durations=workers.filter(w=>w.status==='Done'&&w.started&&w.last>w.started).map(w=>w.last-w.started).sort((a,b)=>a-b);
+ if(durations.length<4)return null;
+ const finish=Math.max(...active.map(w=>w.started))+durations[Math.floor(durations.length*.75)];
+ return finish>now?finish:null;
+}
+// Compare like-for-like project totals. Never apportion account limits.
+let pickedHour=null;
+function dayKey(t){
+ const d=new Date(t*1000);
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function localHours(day,stamp){
+ if(day==='recent'){
+  const d=new Date(stamp*1000);
+  const end=stamp-d.getMinutes()*60-d.getSeconds();
+  return Array.from({length:24},(_,i)=>end-(23-i)*3600);
+ }
+ const start=new Date(day+'T00:00:00'),end=new Date(start);
+ end.setDate(end.getDate()+1);
+ const hours=[];
+ for(let t=start.getTime()/1000;t<end.getTime()/1000;t+=3600)hours.push(t);
+ return hours;
+}
+function shareValue(v,metric,offset=0){
+ const incoming=v[offset],cached=v[offset+1],output=v[offset+2];
+ if(metric==='new')return incoming-cached+output;
+ if(metric==='total')return incoming+output;
+ if(metric==='fresh')return incoming-cached;
+ return v[offset+usageFields.indexOf(metric)]||0;
+}
+function projectCounts(list,metric,liveSeconds,range,day,pick,stamp){
+ const hours=localHours(day,stamp);
+ const first=new Date(stamp*1000);
+ first.setHours(0,0,0,0);first.setDate(first.getDate()-6);
+ const start=first.getTime()/1000;
+ const rows=new Map(),index=new Map(hours.map((t,i)=>[t,i]));
+ for(const a of list){
+  const name=a.project;
+  if(!rows.has(name))rows.set(name,{name,live:0,history:0,byHour:hours.map(()=>0)});
+  const r=rows.get(name);
+  for(const v of a.usage||[]){
+   const age=stamp-v[0];
+   if(age<0)continue;
+   const n=shareValue(v,metric,1);
+   if(age<liveSeconds)r.live+=n;
+   if(pick===null&&(range==='18000'||range==='86400')&&age<Number(range))r.history+=n;
+  }
+  if(pick===null&&range==='all'){
+   for(const v of Object.values(a.totals||{}))r.history+=shareValue(v,metric);
+  }
+  for(const [key,v] of Object.entries(a.hours||{})){
+   const t=Number(key);
+   if(t>stamp)continue;
+   const n=shareValue(v,metric);
+   if(index.has(t))r.byHour[index.get(t)]+=n;
+   if(pick!==null?t===pick:range==='day'?index.has(t):range==='week'&&t>=start)r.history+=n;
+  }
+ }
+ return {hours,rows:[...rows.values()].filter(r=>r.live||r.history||r.byHour.some(Boolean))
+  .sort((a,b)=>b.history-a.history||b.live-a.live||a.name.localeCompare(b.name))};
+}
+const shareColors=new Map();
+function shareColor(name){
+ if(!shareColors.has(name)){
+  const i=shareColors.size;
+  shareColors.set(name,modelPalette[i]||neutral);
+ }
+ return shareColors.get(name);
+}
+function sharePie(rows,key,title,unit){
+ const total=sumField(rows,key);
+ let cursor=0;
+ const stops=rows.filter(r=>r[key]).map(r=>{
+  const from=cursor;cursor+=r[key];
+  return shareColor(r.name)+' '+100*from/total+'% '+100*cursor/total+'%';
+ });
+ const paint=total?'conic-gradient('+stops.join(',')+')':'rgb(196 210 255/.12)';
+ return '<section class="sharePie"><h3>'+esc(title)+'</h3><div role="img" aria-label="'+esc(title+' · '+number(total)+' '+unit)+'" class="ring" style="--pie:'+paint+'"><strong title="'+number(total)+'">'+(total?compact(total):'—')+'</strong><small>'+(total?unit:'No reports')+'</small></div></section>';
+}
+function projectShare(){
+ const metric=$('shareMetric').value,range=$('shareRange').value,live=Number($('shareLive').value);
+ const provider=$('provider').value||$('shareProvider').value;
+ $('shareProvider').hidden=!!$('provider').value;
+ const list=agents.filter(a=>matches(a,false,true)&&(!provider||a.provider===provider));
+ const today=dayKey(now),picker=$('shareDay');
+ const days=new Set([today]);
+ for(const a of list)for(const key of Object.keys(a.hours||{}))days.add(dayKey(Number(key)));
+ const wanted=picker.value;
+ swap('shareDay','<option value="recent">Recent 24 hours</option><option value="">Today</option>'+[...days].sort().reverse().filter(day=>day!==today).map(day=>'<option value="'+day+'">'+day+'</option>').join(''));
+ picker.value=wanted==='recent'||days.has(wanted)?wanted:'';
+ const day=picker.value||today;
+ const slots=localHours(day,now);
+ if(!slots.includes(pickedHour))pickedHour=null;
+ const {rows,hours}=projectCounts(list,metric,live,range,day,pickedHour,now);
+ // The busiest projects get the eight distinct colours. The rest share one neutral.
+ const load=r=>r.history+r.byHour.reduce((x,y)=>x+y,0);
+ for(const r of [...rows].sort((x,y)=>load(y)-load(x)))if(load(r))shareColor(r.name);
+ const unit=['calls','commands','finishes'].includes(metric)?({calls:'calls',commands:'commands',finishes:'completions'})[metric]:'tokens';
+ const hourLabel=t=>new Date(t*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',...(hours.length===25?{timeZoneName:'short'}:{})});
+ const title=pickedHour!==null?hourLabel(pickedHour)+' – '+hourLabel(pickedHour+3600):({day:day==='recent'?'Today':picker.value||'Today',week:'Last 7 days',all:'All recorded',18000:'Last 5 hours',86400:'Last 24 hours'})[range];
+ const liveTitle=live===3600?'Last hour':'Last '+live/60+' min';
+ const left=sumField(rows,'live'),right=sumField(rows,'history');
+ const selected=$('project').value;
+ const cell=(n,t)=>'<span title="'+number(n)+' '+unit+'"><b>'+pct(n,t)+'</b><small>'+compact(n)+'</small></span>';
+ const legend=rows.filter(r=>r.live||r.history).map(r=>'<button class="shareRow" data-project="'+esc(r.name)+'" aria-pressed="'+(selected===r.name)+'"><span class="clip"><i style="background:'+shareColor(r.name)+'"></i>'+esc(r.name)+'</span>'+cell(r.live,left)+cell(r.history,right)+'</button>').join('');
+ const scroll=$('shareCompare').querySelector?.('.shareLegend')?.scrollTop||0;
+ swap('shareCompare',sharePie(rows,'live',liveTitle,unit)+sharePie(rows,'history',title,unit)+
+  '<div class="shareLegend"><div class="shareRow"><span>Projects · '+rows.filter(r=>r.live||r.history).length+'</span><span>Live</span><span>History</span></div>'+(legend||'<p>No reported '+unit+' in these windows.</p>')+'</div>');
+ const legendBox=$('shareCompare').querySelector?.('.shareLegend');
+ if(legendBox&&scroll)legendBox.scrollTop=scroll;
+ const totals=hours.map((_,i)=>rows.reduce((s,r)=>s+r.byHour[i],0)),peak=Math.max(...totals,1);
+ const bars=hours.map((t,i)=>{
+  const label=dayKey(t)+' · '+hourLabel(t)+' · '+number(totals[i])+' '+unit;
+  const info=rows.filter(r=>r.byHour[i]).map(r=>r.name+' '+number(r.byHour[i])).join('\n');
+  return '<button data-hour="'+t+'" aria-pressed="'+(pickedHour===t)+'" aria-label="'+esc(label)+'" title="'+esc(label+'\n'+info)+'" '+(t>now?'disabled':'')+'><span>'+
+   [...rows.filter(r=>shareColor(r.name)!==neutral).map(r=>[r.byHour[i],shareColor(r.name)]),[sumField(rows.filter(r=>shareColor(r.name)===neutral).map(r=>({n:r.byHour[i]})),'n'),neutral]]
+    .filter(([n])=>n).map(([n,color])=>'<i style="height:'+100*n/peak+'%;background:'+color+'"></i>').join('')+
+   '</span><small>'+hourLabel(t).slice(0,2)+'</small></button>';
+ }).join('');
+ swap('hourBars',bars);
+ $('shareCaption').textContent=(provider||'All providers')+' · All projects · '+(pickedHour!==null?dayKey(pickedHour)+' · '+title:range==='week'?'Today and six prior calendar days':title);
+ $('hourReset').hidden=pickedHour===null;
+ $('shareRange').hidden=pickedHour!==null;
+ $('shareHint').textContent=(unit==='tokens'?'Token share is separate from account limits. Providers without token reports are excluded. ':'Only recorded events count. ')+
+  'Local time · Select an hour to compare it with live usage.';
+}
+for(const id of ['shareLive','shareMetric','shareRange','shareDay','shareProvider'])$(id).onchange=()=>{
+ if(id==='shareDay')$('shareRange').value=$('shareDay').value==='recent'?'86400':'day';
+ if(id==='shareRange'&&$('shareRange').value==='day'&&$('shareDay').value==='recent')$('shareDay').value='';
+ if(['shareRange','shareDay','shareProvider'].includes(id))pickedHour=null;
+ projectShare();
+};
+$('hourReset').onclick=()=>{pickedHour=null;projectShare()};
+function portfolio(list){
+ const projects=new Map();
+ for(const a of list){
+  if(!projects.has(a.project))projects.set(a.project,[]);
+  projects.get(a.project).push(a);
+ }
+ const rows=[...projects].map(([name,all])=>{
+  const active=all.filter(a=>a.status==='Active').length;
+  const leads=all.filter(a=>!a.parent&&a.provider==='Codex').sort((x,y)=>rank[x.status]-rank[y.status]||y.last-x.last);
+  const lead=leads.find(a=>a.status==='Active')||leads.sort((a,b)=>b.last-a.last)[0];
+  const t=measure(all).totals;
+  return {name,all,active,lead,t};
+ }).sort((a,b)=>b.active-a.active||b.t.tokens-a.t.tokens);
+ const total=Math.max(1,rows.reduce((sum,r)=>sum+(r.t.tokens||0),0));
+ swap('portfolio',rows.map(({name,all,active,lead,t})=>{
+  const aim=lead?.goal&&!lead.goal.lastSeen?lead.goal:lead?.focus;
+  const summary=(aim?.inferred?objective(lead):aim?.title)||lead?.opening||lead?.task||all[0].task;
+  return '<button class="projectTile" data-project="'+esc(name)+'"><div class="row"><b class="clip grow">'+esc(name)+'</b><span class="label">'+(active?active+' active':'Idle')+'</span></div><div class="lines">'+esc(brief(summary,86))+'</div>'+
+   '<div class="load"><i style="width:'+100*(t.tokens||0)/total+'%"></i></div>'+(t.samples?'<div class="distribution">'+compact(t.fresh)+' fresh · '+compact(t.output)+' output</div>':'')+'<small>'+(t.samples?compact(t.tokens)+' tokens ('+(100*t.tokens/total).toFixed(1)+'% of visible usage)':'No token report')+' · '+(t.calls||0)+' calls · '+(t.commands||0)+' commands</small></button>';
+ }).join(''));
+}
+$('period').onchange=()=>{period=Number($('period').value);localStorage.awWindow=period;render()};
+$('breakdown').ontoggle=()=>charts(agents.filter(matches));
+function goalWorkers(a,list,goal=a.goal){ const end=goal.lastSeen??(['complete','done'].includes(goal.status)?goal.updated:Infinity);
+ return list.filter(w=>{
+  if(w.started<goal.started||w.started>end||w.id===a.id)return false;
+  const visited=new Set();
+  while(w?.parent&&!visited.has(w.id)){
+   if(w.parent===a.id)return true;
+   visited.add(w.id);
+   w=byId.get(w.parent);
+  }
+  return false;
+ });
+}
+const phases=[['done','Done','✓'],['doing','In progress','◉'],['left','Left to confirm','○']];
+function evidenceLine(text){
+ if(text.length<40||/[.!?]$/.test(text))return text;
+ const last=Math.max(text.lastIndexOf('. '),text.lastIndexOf('! '),text.lastIndexOf('? '));
+ return last>20?text.slice(0,last+1):text.replace(/[^ ]+$/,'').trimEnd()+'…';
+}
+function milestoneBoard(steps){
+ return '<div class="phases">'+phases.map(([state,label,mark])=>{
+  const items=steps.filter(step=>step.state===state);
+  return '<div class="phase '+state+'"><div class="label">'+mark+' '+label+' · '+items.length+'</div>'+
+    (items.map(step=>'<div class="step"><b>'+esc(step.title)+'</b>'+
+      (step.evidence&&step.evidence!=='Published plan'&&step.evidence!=='No confirmation yet'?
+        '<small class="lines">'+esc(evidenceLine(step.evidence))+'</small>':'')+'</div>').join('')||'<small>None</small>')+'</div>';
+ }).join('')+'</div>';
+}
+const openTeams=new Set();
+document.addEventListener('toggle',e=>{
+ const key=e.target.dataset?.key;
+ if(key&&e.target.isConnected){
+  if(e.target.open)openTeams.add(key);else openTeams.delete(key);
+ }
+},true);
+function workingRows(workers){
+ const live=workers.filter(w=>w.status==='Active'&&matches(w));
+ if(!live.length)return '';
+ return '<div class="working">'+live.slice(0,4).map(w=>'<button class="row"'+ref(w)+'>'+face(w)+
+  '<strong>'+esc(w.alias)+'</strong>'+badge(w)+'<span class="clip grow">'+esc(workLine(w))+'</span><time>'+age(w.last)+'</time></button>').join('')+
+  (live.length>4?'<button class="link" data-tab="crew">View all '+live.length+' working agents ↗</button>':'')+'</div>';
+}
+function focusPanel(a,goal,workers){
+ const crew=workers.filter(w=>w.status==='Done').length;
+ const eta=crewForecast(workers);
+ const active=a.status==='Active';
+ const finished=a.status==='Done';
+ const milestones=goal.milestones.filter(s=>s.state==='done');
+ const latest=goal.latest||a.activity||a.task||'Waiting for a report';
+ const doing=goal.milestones.find(s=>s.state==='doing');
+ const nowText=doing?.title||brief(latest,145);
+ const distinct=s=>!nowText.includes(brief(s.title,145));
+ const proof=milestones.filter(distinct).slice(0,3).map(s=>'<div class="proof"><time>'+clock(s.time)+'</time> \u2713 '+esc(s.title)+'</div>').join('');
+ const next=goal.milestones.find(s=>s.state==='left'&&distinct(s));
+ const report=proof?'<div class="proofs">'+proof+'</div>':'';
+ const teams=new Map();
+ for(const w of workers){
+  if(!teams.has(w.team))teams.set(w.team,[]);
+  teams.get(w.team).push(w);
+ }
+ const chips=[...teams].map(([name,all])=>{
+  const n=all.filter(w=>w.status==='Done').length;
+  return '<span class="milestone" style="--role:'+teamColor(name)+';--amount:'+100*n/all.length+'%">'+esc(name)+' '+n+'/'+all.length+'</span>';
+ }).join('');
+ const crewBar=workers.length?'<div class="crewline row"><b class="grow">Worker assignments</b>'+crew+' / '+workers.length+' finished</div>'+
+ '<div class="track" role="progressbar" aria-label="Worker assignments" aria-valuenow="'+crew+'" aria-valuemax="'+workers.length+'"><i style="width:'+100*crew/workers.length+'%"></i></div><details class="split" data-key="'+esc(a.id)+'"'+(openTeams.has(a.id)?' open':'')+'><summary>By role</summary><div class="milestones">'+chips+'</div></details>':'';
+ const forecast=eta?'Crew estimate ≈ '+clock(eta)+' · Based on observed worker durations':'';
+ return '<section class="goal"><button class="row goalhead"'+ref(a)+'>'+face(a)+'<div class="grow"><div class="label">'+esc(a.project)+' '+modelTag(a.model)+'</div><div class="origin">Inferred from lead · '+(finished?'Turn finished':esc(a.status))+'</div><div class="title lines">'+esc(objective(a)||goal.title)+'</div></div>'+
+ '<div class="score"><b>'+elapsed((finished?a.last:now)-a.started)+'</b><small>elapsed</small></div></button>'+
+ '<div class="leadnote"><b>'+(active&&doing?'Now':'Latest')+'</b>'+esc(nowText)+'</div>'+report+
+ (next?'<div class="leadnote"><b>Next</b>'+esc(next.title)+'</div>':'')+
+ workingRows(workers)+crewBar+(finished||forecast?'<div class="basis">'+(finished?'Turn closed · Overall goal status unknown':forecast)+'</div>':'')+'</section>';
+}
+function goals(archive=false){
+ const goalOf=a=>archive?(a.goal?.lastSeen?a.goal:null):a.goal&&!a.goal.lastSeen?a.goal:a.focus;
+ const objectives=agents.filter(a=>goalOf(a)).sort((a,b)=>rank[a.status]-rank[b.status]||b.calls-a.calls||b.last-a.last);
+ const html=objectives.map(a=>{
+  const goal=goalOf(a),workers=goalWorkers(a,agents,goal);
+  if(!matches(a)&&!workers.some(matches))return '';
+  if(goal.inferred&&a.status==='Done'&&!$('project').value&&agents.some(b=>b.project===a.project&&b.status==='Active'))return '';
+  if(goal.inferred&&goal.source==='Lead reports')return focusPanel(a,goal,workers);
+  const steps=goal.milestones||[];
+  const done=steps.filter(s=>s.state==='done').length;
+  const progress=steps.length?100*done/steps.length:0;
+  const key='goal-'+a.id+'-'+goal.started;
+  const was=bars.get(key)??progress;
+  bars.set(key,progress);
+  const inferred=goal.source==='From goal text';
+  const report=!goal.lastSeen&&a.events.find(e=>e.time>=goal.started&&e.kind==='update'&&e.time<=(goal.status==='complete'?goal.updated:Infinity));
+  const crew=workers.filter(w=>w.status==='Done').length;
+  const subtitle=goal.lastSeen?'Last seen '+clock(goal.lastSeen)+' · No current goal record. Final status unknown.':inferred?'Inferred from the objective · Related updates suggest progress. Unconfirmed items stay open.':'Published plan · Each step counts once.';
+  return '<section class="goal '+(progress>was?'advance':'')+'"><button class="row goalhead"'+ref(a)+'><div class="grow"><div class="label">'+icon('bolt')+(goal.inferred?' Inferred goal · ':' Goal · ')+esc(a.project)+' &nbsp; / &nbsp; '+esc(goal.status.replaceAll('_',' '))+' '+modelTag(a.model)+'</div>'+
+    '<div class="title lines">'+esc(brief(goal.title.split(/\s+(?:using|based on|while|with the following)\s+/i)[0],100))+'</div></div>'+
+    (steps.length?'<div class="score"><b>'+done+' / '+steps.length+'</b><small>milestones confirmed</small></div>':'')+'</button>'+
+    (steps.length?'<div class="track" role="progressbar" aria-label="Confirmed milestones" aria-valuenow="'+done+'" aria-valuemax="'+steps.length+'"><i style="--from:'+was+'%;width:'+progress+'%"></i></div>'+
+      milestoneBoard(steps):'<p>No milestone breakdown available yet.</p>')+
+    (steps.length||goal.lastSeen?'<div class="basis">'+subtitle+'</div>':'')+
+    (!archive?'<div class="basis">'+(goal.eta?'Estimated plan finish ≈ '+clock(goal.eta):goal.status==='complete'?'Completed':'ETA unavailable · No stable milestone pace')+'</div>':'')+
+    (report?'<div class="leadnote"><b>Latest update</b> '+esc(evidenceLine(report.text))+'</div>':'')+
+    (archive?'':workingRows(workers))+
+    (!goal.lastSeen&&workers.length?'<div class="crewline"><span class="label">Crew</span> '+crew+' / '+workers.length+' workers finished</div>':'')+'</section>';
+ }).join('');
+ swap(archive?'archiveList':'goals',html);
+ if(archive)$('archives').hidden=!html;
+}
+
+// Keep the refresh clock distinct from timestamps on real events.
+function currentActivity(list){
+ const projects=new Map();
+ for(const a of list){
+  if(!projects.has(a.project))projects.set(a.project,{active:0,latest:null});
+  const p=projects.get(a.project);
+  if(a.status==='Active')p.active++;
+  if(!a.parent&&a.status==='Active'&&(!p.lead||a.last>p.lead.last))p.lead=a;
+  const e=a.events[0];
+  if(e&&(!p.latest||e.time>p.latest.e.time))p.latest={a,e};
+ }
+ const rows=[...projects.values()].filter(p=>p.latest).sort((x,y)=>y.active-x.active||y.latest.e.time-x.latest.e.time);
+ const running=rows.filter(p=>p.active);
+ return (running.length?running:rows.slice(0,1)).map(({active,lead,latest:{a,e}})=>
+  '<button class="signal"'+ref(a)+'>'+face(a)+'<div class="grow"><div class="row"><b>'+esc(a.project)+'</b>'+
+  '<span class="count">'+(active?active+' active':'No active agents')+'</span>'+badge(a)+'</div>'+
+  (lead?.focus||lead?.goal&&!lead.goal.lastSeen?'<div class="lines"><strong>'+esc(lead.focus?objective(lead):brief(lead.goal.title,125))+'</strong></div>':'')+
+  '<div class="lines">'+a.alias+' · '+esc(brief(e.text,108))+'</div></div><time>'+clock(e.time)+'<br>'+age(e.time)+'</time></button>'
+ ).join('')||'<div class="empty">No matching activity</div>';
+}
+function showSync(list){
+ const hidden=agents.filter(a=>a.status==='Active'&&!list.includes(a)).length;
+ $('unfilter').hidden=!(hidden||mode||controls.some(k=>$(k).value));
+ $('sync').textContent='Checked '+clock(now)+' · Every 2s'+(paused?' · Feed paused':'');
+ swap('signals',currentActivity(list));
+}
+function stamp(t){
+ return new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+}
+let weekRange=86400,weekArgs;
+function weekChart(name,samples){
+ const from=now-weekRange,groups=[];
+ const x=t=>Math.round(35+279*(t-from)/weekRange),y=u=>+(90-.79*u).toFixed(2);
+ let last;
+ for(const row of samples){
+  const [t,u,r]=row;
+  if(t<from||t>now)continue;
+  if(!last||t-last[0]>1500||Math.abs(r-last[2])>60||u<last[1])groups.push([]);
+  const group=groups.at(-1);
+  if(group.length&&x(group.at(-1)[0])===x(t))group.pop();
+  group.push(row);last=row;
+ }
+ let svg='<svg class="weekChart" viewBox="0 0 320 114" role="img" aria-label="'+name+' weekly percentage used over '+weekRange/3600+' hours">';
+ for(const v of [0,50,100])svg+='<text y="'+(y(v)+4)+'">'+v+'%</text><path d="M35 '+y(v)+'H314" stroke="#c4d2ff" opacity=".16"/>';
+ for(const group of groups){
+  const a=x(group[0][0]),b=x(group.at(-1)[0]);
+  const d='M'+group.map(([t,u])=>x(t)+' '+y(u)).join('L');
+  svg+='<path d="'+d+'V90H'+a+'Z" fill="currentColor" opacity=".09"/><path d="'+d+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>';
+  if(a===b)svg+='<circle cx="'+a+'" cy="'+y(group[0][1])+'" r="2" fill="currentColor"/>';
+ }
+ if(last)svg+='<circle cx="'+x(last[0])+'" cy="'+y(last[1])+'" r="4" fill="currentColor" stroke="var(--bg)" stroke-width="2"/>';
+ else svg+='<text x="175" y="41" text-anchor="middle">No readings in this range</text>';
+ for(const [t,u] of groups.flat())svg+='<rect x="'+(x(t)-4)+'" y="5" width="8" height="88" fill="transparent"><title>'+stamp(t)+' · '+Number(u.toFixed(2))+'% used</title></rect>';
+ const labels=weekRange===3600?['1h ago','30m ago']:weekRange===86400?['24h ago','12h ago']:['7d ago','3½d ago'];
+ return svg+'<text x="35" y="109">'+labels[0]+'</text><text x="175" y="109" text-anchor="middle">'+labels[1]+'</text><text x="314" y="109" text-anchor="end">Now</text></svg>';
+}
+function weeklyDetails(name,trend={},stale){
+ const {rate,span,exhaust,samples=[]}=trend,state=stale?'stale':trend.state;
+ const measured=rate!=null&&!stale;
+ const speed=measured?((rate>0&&rate<.01?'&lt;0.01':Number(rate.toFixed(2)))+' pts/h'):'Pace pending';
+ const eta={stale:'Forecast paused · Last reading',learning:'Measuring the first 10 min',flat:'No measurable change',unknown:'Waiting for reset time',empty:'Weekly limit reached',reset:'Resets before empty',due:'Estimate elapsed · Awaiting update'}[state];
+ const text=state==='burn'?'Empty in ~'+elapsed(exhaust-now)+' · '+stamp(exhaust):eta||'Waiting for quota readings';
+ return '<div class="weekPace">'+speed+(measured?' <span>· Last '+Math.round(span/60)+' min</span>':'')+'</div><div class="weekETA">'+text+'</div>'+weekChart(name,samples);
+}
+function quotaView(data,external={},trends={}){
+ weekArgs=[data,external,trends];
+ const providers=[['Codex',data||{},'#5b93f0'],['Gemini',external.Gemini||{},'#2fa79b'],['Claude',external.Claude||{},'#e07f4c']];
+ function card([name,source,color],detail){
+  const weekly=source.windows?.['10080'],short=source.windows?.['300'];
+  const stale=source.failed||(source.at&&now-source.at>(name==='Codex'?600:900));
+  const available=weekly&&!stale;
+  const percent=n=>Number((100-n.used).toFixed(2))+'%';
+  const resets=w=>w.reset?'Resets '+stamp(w.reset):'Reset unreported';
+  const remaining=weekly?percent(weekly):source.pending?'Checking…':'—';
+  const info=weekly?Number(weekly.used.toFixed(2))+'% used · '+resets(weekly):source.pending?'Checking weekly limit…':'Weekly limit unavailable';
+  const readTime=source.at?'Updated '+stamp(source.at):'';
+  const forecast=w=>!w||name!=='Codex'?'':stale?'Last reading · Forecast paused':w.used>=100?'Allowance used':!w.rate?'Waiting for a measurable pace':w.exhaust?'About '+elapsed(w.exhaust-now)+' left at this pace · '+stamp(w.exhaust):'At this pace, resets before empty';
+  const pace=w=>w?.rate&&!stale?' · '+w.rate+' percentage points / hour · Last '+Math.round(w.span/60)+' min':'';
+  const summary=short?'5-hour · '+percent(short)+' left · '+resets(short):'5-hour limit unreported';
+  return '<section class="limitCard" style="--provider:'+color+'" title="'+esc([info,readTime].filter(Boolean).join(' · '))+'">'+
+   '<div class="weeklyLine"><b>'+name+'</b><span>'+(stale&&weekly?'Last seen ':'')+'<strong>'+remaining+'</strong>'+(weekly?' left':'')+'</span></div>'+
+   '<div class="weeklyTrack" '+(weekly?'role="meter" aria-valuenow="'+(100-weekly.used).toFixed(2)+'" aria-valuemin="0" aria-valuemax="100" aria-label="'+name+' weekly remaining"':'')+'>'+
+   (weekly?'<i style="width:'+percent(weekly)+';background:'+(!available?neutral:weekly.used>=85?'var(--rose)':color)+'"></i>':'')+'</div>'+
+   (detail?weeklyDetails(name,trends[name],stale)+
+   '<div class="limitDetail">'+info+'</div><div class="limitDetail">'+summary+'</div>'+
+   (forecast(short)?'<div class="limitDetail">5-hour · '+forecast(short)+pace(short)+'</div>':'')+
+   '<small class="limitDetail">'+(source.failed?'Refresh failed · ':'')+readTime+'</small>':'')+'</section>';
+ }
+ const grid=detail=>'<div class="limitGrid">'+providers.map(p=>card(p,detail)).join('')+'</div>';
+ swap('quota','<div class="limitHeading">Weekly limits <button class="link" data-tab="usage">Details ↗</button></div>'+grid(false));
+ const ranges=[[3600,'1h'],[86400,'24h'],[604800,'7d']].map(([seconds,label])=>'<button data-weekrange="'+seconds+'" aria-pressed="'+(weekRange===seconds)+'">'+label+'</button>').join('');
+ swap('usageQuota','<div class="limitHeading">Weekly limits · % used over time<div class="weekRanges" role="group" aria-label="Weekly chart range">'+ranges+'</div></div>'+grid(true)+
+  '<div class="limitFoot">Pace is measured in percentage points of your weekly limit per hour over the last 10–60 minutes. Estimates assume that pace continues. Gaps mark missing readings or resets.<br>Account-wide · Gemini and Claude checked every 10 minutes while open · <a href="https://chatgpt.com/codex/settings/usage" target="_blank" rel="noreferrer">Codex usage ↗</a></div>');
+}
+function overview(list){
+ const wins=[...results.values()].filter(x=>matches(x.a)).sort((x,y)=>y.e.time-x.e.time).slice(0,6);
+ swap('deliveries',wins.map(({a,e,result})=>'<button class="delivery"'+ref(a)+' data-finish="'+e.time+'">'+
+  face(a)+'<div class="grow"><div class="row"><strong class="clip">'+esc(a.alias)+'</strong>'+badge(a,e.model||a.model)+'</div>'+
+  '<p class="lines">'+esc(brief(result,108))+'</p><small>'+esc(a.project)+' · '+age(e.time)+'</small></div></button>').join('')||'<p>No completions in this view.</p>');
+ const represented=new Set();
+ for(const lead of agents){
+  const goal=lead.goal&&!lead.goal.lastSeen?lead.goal:lead.focus;
+  if(!goal||lead.status==='Done')continue;
+  represented.add(lead.id);
+  for(const w of goalWorkers(lead,agents,goal))represented.add(w.id);
+ }
+ const rest=list.filter(a=>a.status==='Active'&&!represented.has(a.id));
+ swap('otherWork',rest.length?currentActivity(rest):!$('goals').innerHTML?'<p>No current goals in this view.</p>':'');
+}
+let view='home';
+function switchView(next){
+ view=['crew','models','usage','stream'].includes(next)?next:'home';
+ for(const id of ['home','models','usage','crew','stream'])$(id).hidden=id!==view;
+ $('observatory').hidden=view!=='home'&&view!=='models';
+ $('expandModels').hidden=view==='models';
+ document.body.dataset.view=view;
+ showPlace();
+ $('pageTitle').textContent=({home:'Overview',models:'Models',crew:'Crew',usage:'Usage',stream:'Activity'})[view];
+ for(const btn of $('tabs').querySelectorAll('button'))btn.setAttribute('aria-pressed',btn.dataset.tab===view);
+ if(lastSync)render();
+ window.scrollTo(0,0);
+}
+function render(){
+ const list=agents.filter(matches);
+ const activeCount=list.filter(a=>a.status==='Active').length;
+ const hidden=agents.filter(a=>a.status==='Active').length-activeCount;
+ $('route').textContent=$('project').value||'All projects';
+ const projects=new Map();
+ for(const a of agents){
+  if(!projects.has(a.project))projects.set(a.project,0);
+  if(a.status==='Active')projects.set(a.project,projects.get(a.project)+1);
+ }
+ const rail=[['',activeCount+hidden],...[...projects].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))];
+ swap('projectRail','<div class="eyebrow">Projects</div>'+rail.map(([name,n])=>'<button data-project="'+esc(name)+'" aria-pressed="'+($('project').value===name)+'"><i class="'+(n?'lit':'')+'"></i><span class="clip grow">'+esc(name||'All projects')+'</span><b>'+(n||'')+'</b></button>').join(''));
+ const working=list.filter(a=>a.status==='Active');
+ swap('activeLine','<button data-tab="crew" class="row"><span class="pile">'+working.slice(0,5).map(a=>face(a)).join('')+'</span>'+activeCount+' active</button>');
+ const filters=controls.map(k=>$(k).value).filter(Boolean);
+ $('scope').hidden=!filters.length;
+ swap('scope',filters.length?'<span class="grow clip">'+esc(filters.join(' · '))+' · '+list.length+' matching agents'+(hidden?' · '+hidden+' active hidden':'')+'</span><button data-clear="all" class="link">Clear filters ×</button>':'');
+ document.title=(!lastSync||$('offline').hidden?'Agent Watch':'Agent Watch · Offline')+(activeCount?' · '+activeCount+' active':'');
+ $('summaryLine').hidden=view!=='home';
+ if(view==='models'||view==='home')modelView(list);
+ if(view==='home'){
+  const busy=new Set(list.filter(a=>a.status==='Active').map(a=>a.project)).size;
+  const {totals,series}=measure(list,300);
+  swap('summaryLine','<button class="row" data-tab="crew"><span class="dot"></span><b>'+activeCount+' working</b> across '+busy+' project'+(busy===1?'':'s')+'</button>'+
+   '<button class="row" data-tab="usage"><span>Last 5 min</span><b>'+(totals.finishes||0)+' completions</b><span>'+(totals.calls||0)+' tool calls</span>'+spark(series.calls,300)+'</button>');
+  goals();overview(list);
+ }
+ if(view==='stream'){showSync(list);feed(timeline(list))}
+ if(view==='usage'){projectShare();charts(list);portfolio(list)}
+ if(view==='crew')renderCrew(list);
+ if(selected)detail();
+}
+$('hideDone').onchange=()=>{liveOnly=$('hideDone').checked;render()};
+function renderCrew(list){
+ goals(true);
+ const groups=taskGroups(agents,results.values()).filter(g=>[g,...g.members].some(m=>matches(m.a)));
+ const active=groups.filter(g=>g.active).sort((x,y)=>y.members.filter(m=>m.status==='Active').length-x.members.filter(m=>m.status==='Active').length),done=groups.filter(g=>!g.active&&g.item);
+ const sleep=list.filter(asleep);
+ const quiet=groups.filter(g=>!g.active&&!g.item&&(g.status!=='Stopped'||g.members.length));
+ const sections=[
+ ['active','In progress','bolt','lamp',active,hero,12],
+ ['completed','Completed','check','ice',done,hero,5],
+ ['quiet','Needs attention','clock','rose',quiet,hero,3],
+ ['sleep','Sleeping','moon','soft',sleep,nap,9]];
+ swap('metrics',sections.map(([id,title,ic,color,items])=>'<button class="metric" style="color:var(--'+color+')" data-mode="'+id+'" aria-pressed="'+(mode===id)+'">'+icon(ic)+'<div><b>'+items.length+'</b><span>'+(id==='completed'?'Completed tasks':title)+'</span></div></button>').join(''));
+ swap('board',sections.map(([id,title,ic,color,items,card,limit])=>{
+  if(mode&&id!==mode||!mode&&id==='quiet'&&!items.length)return '';
+  const full=expanded.has(id);
+  const more=items.length>limit?'<button class="link" data-expand="'+id+'">'+(full?'Show less':'View all '+items.length)+'</button>':'';
+  return '<section id="'+id+'"'+(mode?' style="margin-top:0"':'')+'><h2>'+icon(ic)+title+' <span class="counter">'+items.length+'</span><span class="grow"></span>'+more+(mode?'<button class="link" data-mode="">Show all states</button>':'')+'</h2>'+
+  (items.length?id==='sleep'?sleeping(items.slice(0,full?items.length:limit)):'<div class="missions">'+items.slice(0,full?items.length:limit).map(card).join('')+'</div>':'<div class="panel empty">'+(id==='active'?'No active tasks':'No matching records')+'</div>')+'</section>';
+ }).join(''));
+ // Keep the sweep continuous when a live elapsed time changes the board.
+ for(const bar of $('board').querySelectorAll('.moving'))bar.getAnimations().forEach(anim=>anim.startTime=0);
+
+}
+function relation(a){return '<button class="link"'+ref(a)+'>'+a.alias+' · '+modelTag(a.model)+esc(a.job)+' · '+esc(a.id.slice(-6))+' ↗</button> '}
+function agentUsage(a){
+ if(!usageFields.length)return '';
+ if(a.statusOnly)return historySummary(workRows([a],0,'finishes'));
+ const {totals:t}=measure([a],300);
+ const rows=workRows([a],86400,'finishes');
+ const split=rows.length?'<h3>Model history · 24 hours</h3>'+rows.map(r=>'<div class="detailModel">'+modelTag(r.model)+' '+r.finishes+' '+(!r.a.statusOnly?'turns · '+number(r.calls)+' calls · '+number(r.output)+' output tokens':'completed steps or commands')+'</div>').join(''):'';
+ return historySummary(workRows([a],0,'finishes'))+'<h3>Last five minutes</h3><div class="detailUsage">'+(t.samples?'<b>'+number(t.fresh)+'</b> fresh input · <b>'+number(t.cached)+'</b> cached · <b>'+number(t.output)+'</b> output':'No token reports')+'<br>'+t.commands+' commands · '+t.calls+' tool calls</div>'+split;
+}
+function detail(){
+ const a=byId.get(selected);
+ if(!a){$('modal').close();return}
+ const parent=byId.get(a.parent),kids=agents.filter(x=>x.parent===a.id);
+ swap('details','<div class="row">'+face(a)+'<div class="grow"><b class="title">'+a.alias+'</b><div>'+badge(a)+' · '+series(a.pic)+' · '+esc(a.status)+'</div></div></div>'+
+ (guestCast[a.pic-originalCount]?'<a class="link" target="_blank" rel="noreferrer" href="https://myanimelist.net/character/'+guestCast[a.pic-originalCount][2]+'">Character profile ↗</a>':'')+
+ '<p class="sub">'+esc([a.project,a.provider,a.model,a.name,a.id].join(' · '))+'</p>'+
+ agentUsage(a)+(a.focus?'<h3>Inferred goal</h3>'+esc(objective(a))+(a.focus.latest?'<p>'+esc(a.focus.latest)+'</p>':''):'')+
+ (a.goal?'<h3>Goal · '+esc(a.goal.status)+'</h3>'+esc(a.goal.title):'')+
+ (a.goal?.milestones?.length?'<h3>Milestone evidence</h3>'+milestoneBoard(a.goal.milestones):'')+
+ (selectedFinish?'<h3>Completed · '+new Date(selectedFinish.e.time*1000).toLocaleString()+'</h3>'+esc(selectedFinish.result):'')+
+ (parent?'<h3>Reports to</h3>'+relation(parent):'')+(kids.length?'<h3>Subagents · '+kids.length+'</h3><div class="relations">'+kids.map(relation).join('')+'</div>':'')+
+ (a.toolOnly?'<p>Tool records only · model and completion unreported</p>':a.statusOnly?'<p>Status only · token usage unreported</p>':'')+'<h3>Current or last assignment</h3>'+esc(a.task)+'<h3>'+(a.status==='Done'?'Result':'Latest activity')+'</h3>'+esc(a.activity)+
+ (a.statusOnly?'':'<p></p>'+stats(a))+(a.files.length?'<h3>Files mentioned</h3>'+a.files.map(esc).join(' · '):'')+
+ '<h3>Activity history</h3>'+a.events.map(e=>'<div class="history"><time>'+new Date(e.time*1000).toLocaleString()+' · '+esc(e.kind)+'</time> '+modelTag(e.model||a.model)+'<div>'+esc(e.text)+'</div></div>').join(''));
+}
+let audio,enabled=false;
+function ding(delay=0){
+ if(!enabled)return;
+ [784,1175].forEach((f,i)=>{
+  const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+delay+i*.095;
+  tone.frequency.value=f;
+  gain.gain.setValueAtTime(.001,t);
+  gain.gain.exponentialRampToValueAtTime(.075,t+.015);
+  gain.gain.exponentialRampToValueAtTime(.0001,t+.52);
+  tone.connect(gain).connect(audio.destination);
+  tone.start(t);tone.stop(t+.53);
+ });
+}
+function soundButton(){
+ $('sound').innerHTML=icon(enabled?'sound':'mute')+'<span>Sound '+(enabled?'on':'off')+'</span>';
+ $('sound').setAttribute('aria-pressed',enabled);
+}
+$('sound').onclick=async()=>{
+ if(!enabled){
+  try{audio??=new AudioContext();await audio.resume()}
+  catch{$('sound').textContent='Audio unavailable';return}
+ }
+ enabled=!enabled;soundButton();ding();
+};
+function alerts(items){
+ for(const item of items.slice(0,1000)){
+  if(!item.start)item.start=results.get(item.key)?.start;
+  results.set(item.key,item);
+ }
+ for(const [key,item] of results){
+  if(!byId.has(item.a.id))results.delete(key);
+  else item.a=byId.get(item.a.id);
+ }
+ if(results.size>1000){
+  const expired=[...results.values()].sort((a,b)=>b.e.time-a.e.time).slice(1000);
+  for(const item of expired)results.delete(item.key);
+ }
+ const fresh=items.filter(({a,key,e})=>lastSync&&!seen.has(key)&&e.time>=lastSync-2&&matches(a));
+ seen=new Set(items.map(x=>x.key));
+ fresh.slice(0,4).forEach(({a,result,e},i)=>{
+  const b=document.createElement('button');
+  b.className='toast row new';b.dataset.id=a.id;b.dataset.finish=e.time;
+  b.innerHTML=face(a)+'<div class="grow"><strong>✓ '+a.alias+' completed a task</strong><div class="lines">'+esc(brief(result))+'</div></div>';
+  if($('notices').childElementCount>=3)$('notices').firstElementChild.remove();
+  $('notices').append(b);setTimeout(()=>b.remove(),6500);
+  if(i<3)ding(i*.24);
+ });
+}
+function togglePause(){
+ $('pause').innerHTML=paused?'Resume '+icon('play'):icon('pause');
+ $('pause').setAttribute('aria-pressed',paused);
+ $('pause').title=paused?'Resume activity feed':'Pause activity feed';
+ $('pause').setAttribute('aria-label',$('pause').title);
+}
+$('pause').onclick=()=>{paused=!paused;togglePause();render()};
+$('filter').innerHTML=icon('filter')+'<span>Filters</span>';
+$('filter').onclick=()=>{
+ $('filters').hidden=!$('filters').hidden;
+ $('filter').setAttribute('aria-expanded',!$('filters').hidden);
+};
+$('close').innerHTML=icon('close');
+$('close').onclick=()=>$('modal').close();
+$('modal').onclose=()=>selected='';
+$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ if('hour' in d){pickedHour=pickedHour===Number(d.hour)?null:Number(d.hour);projectShare();return}
+ if(d.weekrange&&weekArgs){weekRange=Number(d.weekrange);quotaView(...weekArgs);return}
+ if(d.clear)$('reset').onclick();
+ if('source' in d){
+  $('provider').value=$('provider').value===d.source?'':d.source;
+  change();
+ }
+ if('focusModel' in d||'focusRole' in d||d.clearLens){
+  if(d.clearLens){modelFocus='';roleFocus=''}
+  if('focusModel' in d)modelFocus=modelFocus===d.focusModel?'':d.focusModel;
+  if('focusRole' in d)roleFocus=roleFocus===d.focusRole?'':d.focusRole;
+  render();
+ }
+ if(d.tab){
+  if(view!==d.tab)history.pushState(null,'','#'+d.tab);
+  switchView(d.tab);
+ }
+ if(d.id&&byId.has(d.id)){
+  selected=d.id;
+  selectedFinish=d.finish?[...results.values()].find(x=>x.a.id===selected&&x.e.time===Number(d.finish)):null;
+  detail();if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0;
+ }
+ if('project' in d){$('project').value=$('project').value===d.project?'':d.project;mode='';change()}
+ if(d.fold){if(folded.has(d.fold))folded.delete(d.fold);else folded.add(d.fold);render()}
+ if('mode' in d){mode=mode===d.mode?'':d.mode;render()}
+ if(d.expand){if(expanded.has(d.expand))expanded.delete(d.expand);else expanded.add(d.expand);render()}
+});
+$('find').onclick=()=>{if($('filters').hidden)$('filter').click();$('search').focus()};
+const controls=['project','search','provider','role'];
+function change(){
+ modelFocus='';roleFocus='';
+ mode="";
+ localStorage.awProject=projectKey($('project').value);
+ paused=false;togglePause();expanded.clear();previousFeed.clear();
+ $('filter').style.color=controls.slice(1).some(k=>$(k).value)?'var(--lamp)':'';
+ render();
+}
+controls.forEach(k=>$(k).oninput=change);
+$('reset').onclick=()=>{controls.forEach(k=>$(k).value='');mode='';change()};
+$('unfilter').onclick=$('reset').onclick;
+let pending=false,timer,stored={agents:new Map(),rest:{},version:''};
+// The server sends only what changed. Keep its records untouched and hand out copies.
+function merge(data){
+ if(!data.partial)stored={agents:new Map(),rest:{}};
+ const {agents:changed,gone=[],version='',partial,...rest}=data;
+ for(const a of changed)stored.agents.set(a.id,a);
+ for(const id of gone)stored.agents.delete(id);
+ Object.assign(stored.rest,rest);stored.version=version;
+ return {...stored.rest,agents:[...stored.agents.values()].map(a=>({...a}))};
+}
+function connectionError(message){
+ document.title='Agent Watch · Offline';$('live').textContent='Offline';document.body.classList.add('off');
+ $('offline').hidden=false;
+ $('offline').textContent=message+(lastSync?' Last successful update '+clock(lastSync)+'.':'')+' Retrying…';
+ $('sync').textContent='Updates interrupted';
+ $('quota').textContent='Disconnected · Limits and forecast unavailable';$('quota').saved='';swap('usageQuota','');
+}
+async function poll(){
+ if(pending)return;
+ pending=true;
+ clearTimeout(timer);
+ let failure='Cannot reach the local server.';
+ try{
+  const response=await fetch('/data'+(stored.version?'?since='+stored.version:''),{cache:'no-store',signal:AbortSignal.timeout(lastSync?12000:120000)});
+  if(!response.ok)throw Error();
+  const data=merge(await response.json());
+  failure='Server returned an old snapshot.';
+  if(!Number.isFinite(data.now)||Math.abs(Date.now()/1000-data.now)>30)throw Error();
+  failure='Dashboard could not display the latest data.';
+  now=data.now;issues=data.issues||['Restart Agent Watch to enable local model history'];quotaView(data.allowance,data.providerLimits,data.weekly);usageFields=data.usageFields||[];usageModels=data.usageModels||[];
+  const current=refreshTitles(data.gameTitles,lastSync?$('project').value:localStorage.awProject,new Set(data.agents.map(a=>a.project)));
+  agents=data.agents.map(normalize).sort((a,b)=>rank[a.status]-rank[b.status]||b.last-a.last);
+  roster(agents);byId=new Map(agents.map(a=>[a.id,a]));
+  const role=$('role').value;
+  const specialties=[...new Set(agents.map(a=>a.team))].sort();
+  swap('role','<option value="">All roles</option>'+specialties.map(k=>'<option>'+esc(k)+'</option>').join(''));
+  $('role').value=specialties.includes(role)?role:'';
+  const projects=[...new Set(agents.map(a=>a.project))].sort();
+  swap('project','<option value="">All projects</option>'+projects.map(p=>'<option>'+esc(p)+'</option>').join(''));
+  $('project').value=projects.includes(current)?current:'';
+  alerts(completed(timeline(agents)));render();lastSync=now;
+  $('live').textContent='Live';$('live').title='Updated '+clock(now)+' · Every 2 seconds';
+  $('offline').hidden=true;document.body.classList.remove('off');
+ }catch{
+  stored.version='';
+  connectionError(failure);
+ }finally{
+  pending=false;
+  timer=setTimeout(poll,2000);
+ }
+}
+$('refresh').onclick=poll;
+document.addEventListener('keydown',e=>{
+ if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||$('modal').open||e.target.matches('input,select,textarea'))return;
+ e.preventDefault();if($('filters').hidden)$('filter').click();$('search').focus();
+});
+document.addEventListener('visibilitychange' ,()=>{if(!document.hidden)poll()});
+document.addEventListener('resume',poll);
+$('pulse').innerHTML=icon('pulse');
+function snow(){
+ const active=localStorage.awSnow!=='off';
+ $('snow').setAttribute('aria-pressed',active);
+ $('weather').hidden=!active;
+ if(!active||$('weather').childElementCount)return;
+ for(let i=0;i<70;i++){
+  const flake=document.createElement('i');
+  const size=1+Math.random()**3*3.4;
+  flake.style.cssText='left:'+Math.random()*125+'%;width:'+size+'px;opacity:'+(0.14+Math.random()*.45)+';animation-duration:'+(46/size+7)+'s;animation-delay:-'+Math.random()*50+'s';
+  $('weather').append(flake);
+ }
+}
+$('snow').onclick=()=>{localStorage.awSnow=localStorage.awSnow==='off'?'on':'off';snow()};
+// Real places. "bg" is taken from the water or snow at the foot of each photograph.
+const places=[
+ {file:'reine',still:'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAgACgDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAUDBAcGAf/EACQQAAIBAwMEAwEAAAAAAAAAAAECAAMEBRESIQYiMUETFFEj/8QAGgEAAgIDAAAAAAAAAAAAAAAAAgQABQMGB//EAB4RAAICAgIDAAAAAAAAAAAAAAABAgMEERITMUFh/9oADAMBAAIRAxEAPwBtVY0x5lU/1aX6tqSO4aSGtSNuoIHE6X2I1zg/ZFTtizaCT/VNP1I7WrUWvuI4Pox5brRuV08N+QHboJVbFARyCAIR8MaoUt6hB70TqZxN/wBfY2q4FPcAD50nrdc4pkUFidP0TNmou3sQFlWP5pKt2y8DCfw1ew6hxuQc/HVRABr3cRpSrqyLcWimrzoQpmT4a2txcBbhzp40E0jDYurY49Kt0zW9uzcNu5IiNmTZGXFSLGqmMoc2hyMvdoGX6+4KNSB5hOZyXVdvgL2u+Kapctt7vk5EItPNuT0jPHGqa2z/2Q==',name:'Reine, Lofoten',bg:'#141c3c',at:'50% 58%'},
+ {file:'abisko',still:'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAaACgDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAABQYAAwQHAf/EACUQAAEDBAICAQUAAAAAAAAAAAEAAgQDBQYREiEicYETMTNicv/EABkBAAIDAQAAAAAAAAAAAAAAAAAEAQIGA//EAB8RAAIBBAIDAAAAAAAAAAAAAAABAwIREkEEIRMxUf/aAAwDAQACEQMRAD8A5dHtLi4eKNwbM52uk9xMPouOwWotFxOkwjyafla/yxrZn7V/BNhY9UcRpu012nF3cNlvaY41mixwAXs37RNjYkbTakljPlLychaOsdD2DLZi7g8FwURqrkdhstL6su5UWgfsokK+Q79DlMascXbmlRjfA79r2Lmk3keLCdpDiElvZJTBB/EEyo16K36GGpllwqDQaQsci8TpAIq1Ha9rNs8R2qK5PXZV1FSiMmZJlBskk1tu/oqKuaTo9n7KIwQZM//Z',name:'Lapporten, Abisko',bg:'#14234a',at:'50% 74%'},
+ {file:'lapland',still:'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAWACgDASIAAhEBAxEB/8QAGgABAAIDAQAAAAAAAAAAAAAAAAUGAQMEAv/EACIQAAICAQUAAgMAAAAAAAAAAAECAAQDERIhMUEFURMU0f/EABcBAAMBAAAAAAAAAAAAAAAAAAABBAP/xAAcEQABBAMBAAAAAAAAAAAAAAAAAQIDURESIhP/2gAMAwEAAhEDEQA/ALv+3i+xNguYh6JT2sZmOiFv7M43t/kCOrjX2X9WCPiouIv4h6IPyOMeiQlOpkzLk1JG0cc9z0ikBgQOPsxdWG8VEq3yeMdERI+rSTMu86c9cxDDrD1jori23d1HA2yUpWmzscbAHUdmIlbkQgOilfNXJlxsm/aO5yV7C27TlwwU+AxEzwM3YcprWdqs2wc6GIiJRof/2Q==',name:'Kiilopää, Lapland',bg:'#232848',at:'50% 62%'},
+ {file:'river',still:'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAWACgDASIAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAAYFBAL/xAAkEAABBAIBBAIDAAAAAAAAAAABAAIDBAUREgYhIjETQVFhcf/EABoBAAEFAQAAAAAAAAAAAAAAAAEAAgMEBgX/xAAfEQEAAgICAgMAAAAAAAAAAAABAAIDEgURIWEiMUH/2gAMAwEAAhEDEQA/AIDMW5oywkeJOz+1uYWoL0MkpjdsN9D2pnM23/JHGNO0dghU3TeXla1xZA53ho8QtJkb62Jnqa71Z2dO3TEbfuMMaR/VJZrKSQQyRxlrubjva36jwY7UnIBz97a7spyXFy3peIcA3fdCm1j3Bk1q+pi07scUTzLy8ii0LeDFSMmTbgPSIlLkY5Mb5nvJ2BUAc5gf+FT9CZrUFhjIWjmCAT9IiXJr01/JLxlR+T9zjleeVr5CS7Z7hRd3LWsbZJhkd79bRFB21oJLKFrozTbmZrePZPP5k/SIivY7rUWc3LSpdAn/2Q==',name:'Vähäjoki, Finland',bg:'#0b2038',at:'50% 78%'},
+ {file:'fjord',still:'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAaACgDASIAAhEBAxEB/8QAGwAAAQUBAQAAAAAAAAAAAAAABQACAwYHBAj/xAAnEAABBAEEAQIHAAAAAAAAAAABAAIDBAUGERIhcQciMTRBQlJhkf/EABkBAAIDAQAAAAAAAAAAAAAAAAIEAAEDBv/EABwRAAICAwEBAAAAAAAAAAAAAAABAgMRITESQf/aAAwDAQACEQMRAD8Az2vh3PG/Fd0OEf8Aj2umtmatVu0/EIljc/i7jwGygd97rrHYuMCFUMENTAE7deSikOBJHFjCrNiYMbY4l1mMD9lWutFp+jCZJrtcBo3PuCXsuURpRSRnbNJyvb2w7JIzm/VXEU7Jhx8TZmN6LklSnY9pAN1fTzXJqCw9vTWu8qShlbcj9gGRBBT9E+Nx5fEpL228i+MGg4uxLNs12Qc3w5M1FddTZwZk3SOP2g7qqUXu5j3O/qgkcXX3bknypKyS4FrAQr5uXlwABKSG1PnXJLaucmumL0z/2Q==',name:'A fjord in Lofoten',bg:'#1b1a3d',at:'50% 60%'},
+ {file:'mirror',still:'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAWACgDASIAAhEBAxEB/8QAGQABAAMBAQAAAAAAAAAAAAAAAAQFBgcB/8QAJRAAAQQCAQQBBQAAAAAAAAAAAQACAwQFEQYSITFBURYyYXGB/8QAFwEBAQEBAAAAAAAAAAAAAAAAAwIEBf/EABsRAAIDAQEBAAAAAAAAAAAAAAECAAMRURIi/9oADAMBAAIRAxEAPwDZyZeCqOprOsDyrjG5mllGNLQGaXMMbfs0apbb053vqUujkLloE05GsG/QXdtLE+tmSizPnNE6uGVz4c0qJfuVaWw4gkfCwULM2Wd7RB2qjLT8hqyuLpGyN/KlbmJzYrIvnfM3knIaha4uY4a9/KLkv1Ll3SObJX01vbYROtrTM2cltYsx2vvjP8UqK/Hj42iGIjaIgdQSBLpYhGInknJph4aVCtcnkeNPj6v2iJlrXkBrG7KmbPNYCBXHdERIEWEXbs//2Q==',name:'Reinefjorden, Lofoten',bg:'#1b2748',at:'50% 40%'},
+ {file:'lofoten',still:'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAaACgDASIAAhEBAxEB/8QAGQAAAgMBAAAAAAAAAAAAAAAAAAUDBgcE/8QAJxAAAgEDAwMDBQAAAAAAAAAAAQIAAwQFERIhEyIxBkFxFIGRobH/xAAZAQACAwEAAAAAAAAAAAAAAAABBQIDBAb/xAAfEQACAwEAAQUAAAAAAAAAAAAAAQIDEQQSFCExQlL/2gAMAwEAAhEDEQA/AFFnjvpkDAagyepahKgqKOD5nRZu6AK41BnetorA6eD7R9JOJyFnlF6xJc2+5Rx7yZ7fspoByfMY1bEnaAOJOLRVXdpq38gUkCVnsiq3+O6246eIRtkQFVlUQmlUOS0urk2hdZ+vsfdUVLWNRH+JacJlLDIugqHp6+5EzfCqpC6gfiWm27VG3j4iCXZYlg99DTmYaBWpY21BL10bQajmKK2WxZp1D1NhX9ys1nYkasT94tvj2mQh0z+QLhoX1G1/mcSKZ3VO4wmcZcnqHkwmpd96WKRcuar8n//Z',name:'Night in Lofoten',bg:'#0e2433',at:'50% 88%'}
+];
+const homes={home:0,models:1,crew:2,usage:3,stream:4};
+let chosen={},rotating=false;
+function showPlace(){
+ const n=(chosen[view]??homes[view])%places.length,place=places[n];
+ for(const layer of document.querySelectorAll('.vista,.lake')){
+  if(!layer.childElementCount)layer.innerHTML=places.map(()=>'<i></i>').join('');
+  // Load a photograph only when someone first visits it. "still" is a tiny blurred copy for the water.
+  const slide=layer.children[n];
+  if(!slide.style.backgroundImage){
+   const still='url(data:image/jpeg;base64,'+place.still+') '+place.at+'/cover no-repeat';
+   slide.style.background=layer.className==='lake'?still:'linear-gradient(rgb(12 16 44/.27),rgb(12 16 44/.27)),url(/'+place.file+'.jpg) '+place.at+'/cover no-repeat,'+still;
+  }
+  [...layer.children].forEach((el,i)=>el.classList.toggle('visible',i===n));
+ }
+ document.documentElement.style.setProperty('--bg',place.bg);
+ $('scene').textContent=place.name;
+}
+function scenery(){
+ try{chosen=JSON.parse(localStorage.awPlaces||'{}')||{}}catch{}
+ rotating=localStorage.awAuto==='on'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function button(){
+  $('rotate').innerHTML=icon(rotating?'pause':'play');
+  $('rotate').title=rotating?'Pause photographs':'Rotate photographs';
+  $('rotate').setAttribute('aria-pressed',rotating);
+ }
+ function next(){
+  chosen[view]=((chosen[view]??homes[view])+1)%places.length;
+  localStorage.awPlaces=JSON.stringify(chosen);showPlace();
+ }
+ $('scene').onclick=next;
+ $('rotate').onclick=()=>{rotating=!rotating;localStorage.awAuto=rotating?'on':'off';button()};
+ setInterval(()=>{if(rotating&&!document.hidden)next()},75000);
+ button();
+}
+soundButton();togglePause();$('period').value=String(period);snow();scenery();
+for(const button of $('tabs').querySelectorAll('button'))button.insertAdjacentHTML('afterbegin',icon(button.dataset.tab));
+window.addEventListener('popstate',()=>switchView(location.hash.slice(1)));
+switchView(location.hash.slice(1));poll();
+</script>
+</body>
+</html>
