@@ -1,5 +1,8 @@
+import os
+import subprocess
 import unittest
-from bridge import Peer
+from unittest.mock import patch
+from bridge import Peer, send
 
 
 def sample(model,at):
@@ -10,6 +13,16 @@ def sample(model,at):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_sender_uses_background_ssh(self):
+        with patch("bridge.subprocess.Popen", side_effect=InterruptedError) as launch:
+            with self.assertRaises(InterruptedError):
+                send("example", "receive")
+        args, options = launch.call_args
+        self.assertIn("BatchMode=yes", args[0])
+        self.assertIn("StrictHostKeyChecking=yes", args[0])
+        self.assertIs(options["stdin"], subprocess.PIPE)
+        self.assertEqual(options["creationflags"], subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+
     def test_combined(self):
         p=Peer()
         p.update(sample("remote",100))

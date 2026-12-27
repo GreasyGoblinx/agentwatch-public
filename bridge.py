@@ -102,7 +102,8 @@ def send(host, remote_command):
     while True:
         proc = subprocess.Popen(["ssh","-T","-C","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes",
                                  "-o","ServerAliveInterval=15","-o","ServerAliveCountMax=2",
-                                 host,remote_command],stdin=subprocess.PIPE)
+                                 host,remote_command],stdin=subprocess.PIPE,
+                                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
         version = ""
         try:
             while proc.poll() is None:

@@ -1,5 +1,7 @@
 # Agent Watch handoff
 
+**2.1.1 — Silent Windows reconnects.** The sender starts SSH without a console on every Windows connection attempt. Retry timing and authentication checks are unchanged. Restarted only the sender and observed no visible terminal windows in 45 seconds. Confirmed two background SSH attempts. End-to-end Mac delivery remains unverified. All 42 Python tests, dashboard tests and both standalone server checks passed.
+
 **2.1.0 — Combined Mac and PC view.** Optional SSH sender and Mac receiver, in-memory incremental updates, separate machine identities and parent links, shared model index and one quota reading per provider. See README for startup. The sender reconnects during its lifetime. Restart both components after a reboot. No startup jobs installed. Verified combined live counts, unique IDs and incremental updates on Mac, server checks on both hosts, 41 Python tests and dashboard tests. Browser layout still needs visual confirmation. Next check computer filtering across busy mixed projects.
 
 **2.0.2 — Remote reconnects.** The dashboard detects sign-in redirects and retries authentication once per interruption over HTTPS. Network failures preserve the last good update cursor. Initial loads get two minutes and incremental requests get 30 seconds. Checked the local feed and forwarding path, 40 Python tests, dashboard tests and both live server checks. Authenticated recovery on a remote Mac still needs confirmation. If it fails, check the displayed error and whether the login session persists in a standalone browser.
