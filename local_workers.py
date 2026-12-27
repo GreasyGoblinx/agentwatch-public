@@ -23,6 +23,57 @@ def uid(*parts):
     return hashlib.sha256(str(parts).encode()).hexdigest()[:24]
 
 
+def qwen_jobs(folder, now):
+    """Read bounded local status records. Never pass free-form job data to the UI."""
+    states = {"running":"Active", "done":"Done", "failed":"Stopped"}
+    roles = {"generate":"Sample generation", "check":"Local checks", "review":"Review",
+             "code":"Coding", "batch":"Generation batch"}
+    model = "qwen4-35b-a3b"
+    for path in folder.glob("*.json"):
+        try:
+            if not re.fullmatch("[0-9a-f]{32}", path.stem) or path.is_symlink():
+                continue
+            with path.open("rb") as f:
+                raw = f.read(2049)
+            if len(raw) > 2048:
+                continue
+            job = json.loads(raw)
+            if job["id"] != path.stem or job["model"] != model:
+                continue
+            start, last = job["started"], job["updated"]
+            if (type(start) is not int or type(last) is not int or
+                    not 0 < start <= last <= now + 5 or last < now - 604800):
+                continue
+            role, status = roles[job["role"]], states[job["state"]]
+            parent = job.get("parent")
+            if not isinstance(parent, str) or not re.fullmatch("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", parent):
+                parent = None
+            if status == "Active" and (now-last > 270 or not alive(job.get("pid"))):
+                status = "Unknown"
+            label = {"Active":"Working locally", "Done":"Finished locally",
+                     "Stopped":"Request failed", "Unknown":"No current activity signal"}[status]
+            calls = job.get("calls", 1)
+            if type(calls) is not int or not 1 <= calls <= 10000:
+                continue
+            if calls > 1:
+                label += f" · {calls} requests"
+            worker = record("Qwen", path.stem, "Local Qwen", model, role, start, last,
+                            status, label+" · "+role, parent)
+            # A local model response is a completion, not a tool invocation.
+            counts = Counter(finishes=calls if status == "Done" else 0,
+                             errors=int(status == "Stopped"))
+            if status == "Done" and "input" in job and "output" in job:
+                usage = (job["input"], job.get("cached", 0), job["output"])
+                if not all(type(n) is int and 0 <= n <= 100000000 for n in usage) or usage[1] > usage[0]:
+                    continue
+                counts.update(input=usage[0], cached=usage[1], output=usage[2], samples=calls)
+            worker["requests"] = calls
+            worker["_rows"] = [(last, model, [counts[k] for k in FIELDS])]
+            yield worker
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            continue
+
+
 def record(provider, key, project, model, role, start, end, status, label, parent=None):
     kind = {"Active":"start","Stopped":"stopped","Done":"done"}.get(status,"update")
     counts = Counter(finishes=int(status=="Done"))

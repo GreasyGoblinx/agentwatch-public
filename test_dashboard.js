@@ -241,6 +241,9 @@ const run = new Function('document','setTimeout','assert','notices','localStorag
   assert.equal(modelLabel('claude-opus-5-6'),'Claude Opus 5.6');
   assert.equal(modelLabel('muse-glimmer-1.5:30b'),'Muse Glimmer 1.5 · 30B');
   assert.match($('sources').innerHTML,/data-source="Muse"/);
+  assert.match($('sources').innerHTML,/data-source="Qwen"/);
+  assert.equal(modelLabel('qwen4-35b-a3b'),'Qwen 4 · 35B A3B');
+  assert.match(providerMark(4),/<circle/);
   assert.match($('sources').innerHTML,/data-source="Claude"/);
   {
   const start=localHours('2026-03-12')[12],stamp=start+100;

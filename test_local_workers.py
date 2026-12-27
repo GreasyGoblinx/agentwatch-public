@@ -9,6 +9,48 @@ from ledger import rollup
 
 
 class LocalWorkerTests(unittest.TestCase):
+    def test_qwen_metadata_only(self):
+        job=dict(id="d"*32, started=100, updated=110, role="generate", pid=123,
+                 parent="11000000-0000-0000-0000-000000000000", state="running",
+                 model="qwen4-35b-a3b", prompt="NEVER PRINT ME", output_text="PRIVATE")
+        path=self.root/(job["id"]+".json")
+        path.write_text(json.dumps(job))
+        with patch.object(workers,"alive",return_value=True):
+            a,=workers.qwen_jobs(self.root,115)
+            self.assertEqual((a["provider"],a["status"],a["parent"]),("Qwen","Active",job["parent"]))
+            self.assertEqual(next(workers.qwen_jobs(self.root,400))["status"],"Unknown")
+        with patch.object(workers,"alive",return_value=False):
+            self.assertEqual(next(workers.qwen_jobs(self.root,115))["status"],"Unknown")
+        job.update(state="done",input=120,cached=10,output=66,updated=119)
+        path.write_text(json.dumps(job))
+        b,=workers.qwen_jobs(self.root,121)
+        self.assertEqual(a["id"],b["id"])
+        self.assertNotIn("PRIVATE",json.dumps(b))
+        self.assertNotIn("NEVER PRINT ME",json.dumps(b))
+        rollup(b,{},121)
+        self.assertEqual(b["totals"][job["model"]][:6],[120,10,66,0,0,1])
+        self.assertEqual(b["status"],"Done")
+        self.assertEqual(list(workers.qwen_jobs(self.root,604921)),[])
+
+    def test_qwen_invalid_and_failed(self):
+        base=dict(id="a"*32,started=100,updated=102,role="batch",state="done",
+                  calls=2,model="qwen4-35b-a3b",input=45,output=78)
+        path=self.root/(base["id"]+".json")
+        for mutation in [dict(id="b"*32),dict(role="private text"),dict(state="invalid"),
+                         dict(cached=99),dict(updated=200),dict(model="other"),dict(calls=True)]:
+            path.write_text(json.dumps({**base,**mutation}))
+            self.assertEqual(list(workers.qwen_jobs(self.root,103)),[])
+        path.write_text(json.dumps(base))
+        b,=workers.qwen_jobs(self.root,103)
+        rollup(b,{},103)
+        self.assertEqual(b["totals"][base["model"]][:6],[45,0,78,0,0,2])
+        self.assertEqual(b["requests"],2)
+        path.write_text(json.dumps({**base,"state":"failed","calls":1}))
+        a,=workers.qwen_jobs(self.root,103)
+        rollup(a,{},103)
+        self.assertEqual(a["status"],"Stopped")
+        self.assertEqual(a["totals"][a["model"]][5:7],[0,1])
+
     def setUp(self):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

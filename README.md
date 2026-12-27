@@ -1,6 +1,29 @@
 # Agent Watch
 
-A local, read-only browser view of Codex activity across projects, with local Gemini, Claude and Muse tracking. Read [the project handoff](PROJECT_STATUS.md) before developing.
+A local, read-only browser view of Codex activity across projects, with local Gemini, Claude, Muse and Qwen tracking. Read [the project handoff](PROJECT_STATUS.md) before developing.
+
+## Local Qwen workers
+
+Choose **Qwen** in Overview, the provider filter or the project chart.
+Worker programs opt in by atomically replacing one JSON file per real
+assignment in `CODEX_HOME/AgentWatch/qwen-jobs` (default home `~/.codex`).
+The dashboard never starts a model. An idle server does not count as active.
+
+Use a filename with 32 lowercase hexadecimal digits and the extension
+`.json`. Include the same `id`, model `qwen4-35b-a3b`, a fixed role
+(`generate`, `check`, `review`, `code` or `batch`), integer Unix timestamps
+`started` and `updated`, and a state of `running`, `done` or `failed`.
+For running jobs include the local client PID as `pid` and update within
+270 seconds. Stale or missing clients become unknown. A matching Codex
+thread UUID in `parent` attaches the job to its lead. Otherwise it appears
+under Local Qwen. Finished jobs may report nonnegative integer `input`,
+`cached` and `output` token counts and a batch size in `calls`. Cached tokens
+are part of input. Count each completion once, either individually or
+as a batch. Requests are separate from tool calls and subscription limits.
+
+Keep status files below 2 KiB. Never include prompts, responses, errors,
+private project names or credentials. The live reader covers the last
+seven days. The existing worker ledger retains aggregate history.
 
 ## Run
 

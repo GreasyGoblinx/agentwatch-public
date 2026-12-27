@@ -422,6 +422,7 @@ def snapshot(watched=True):
     extra.extend(collect("Claude CLI",local_workers.processes))
     extra.extend(collect("Claude Desktop",local_workers.desktop))
     extra.extend(collect("Muse",lambda stamp:local_workers.studios(roots,stamp)))
+    extra.extend(collect("Qwen",lambda stamp:local_workers.qwen_jobs(HOME/"AgentWatch"/"qwen-jobs",stamp)))
     for parent in agents:
         extra.extend(local_workers.helpers(parent,cache[parent["id"]].helpers))
     for a in extra:

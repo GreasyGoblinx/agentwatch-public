@@ -1,5 +1,13 @@
 # Agent Watch handoff
 
+**2.2.0 — Local Qwen workers.** Added a Qwen provider card and filters,
+parent-linked tasks, fixed activity labels, reported input, cache and
+output counts, and completion totals. The opt-in status reader rejects
+malformed metadata and stops marking stale jobs active. It never processes
+writing or starts inference. The 44 Python tests and dashboard tests passed.
+Both standalone checks passed on an isolated loopback server with the Qwen
+feed. Reload the server to activate the reader, then refresh existing tabs.
+
 **2.1.1 — Silent Windows reconnects.** The sender starts SSH without a console on every Windows connection attempt. Retry timing and authentication checks are unchanged. Restarted only the sender and observed no visible terminal windows in 45 seconds. Confirmed two background SSH attempts. End-to-end Mac delivery remains unverified. All 42 Python tests, dashboard tests and both standalone server checks passed.
 
 **2.1.0 — Combined Mac and PC view.** Optional SSH sender and Mac receiver, in-memory incremental updates, separate machine identities and parent links, shared model index and one quota reading per provider. See README for startup. The sender reconnects during its lifetime. Restart both components after a reboot. No startup jobs installed. Verified combined live counts, unique IDs and incremental updates on Mac, server checks on both hosts, 41 Python tests and dashboard tests. Browser layout still needs visual confirmation. Next check computer filtering across busy mixed projects.
