@@ -545,6 +545,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--bg) 72%,transparent);backdro
 <main class="wrap">
 <div class="scenes"><button id="scene" title="Next photograph" aria-label="Next photograph"></button><button id="rotate" aria-label="Rotate photographs"></button></div>
 <div id="mast"><div><div id="route">All projects</div><h1 id="pageTitle">Overview</h1></div><div id="activeLine"></div><button id="find" aria-label="Search and filters">Search <kbd>/</kbd></button></div>
+<div id="machines" hidden style="margin:0 0 18px;align-items:center;gap:14px;flex-wrap:wrap">
+<select id="machine" aria-label="Computer"><option value="">Both computers</option><option>Mac</option><option>PC</option></select>
+<span id="machineCounts" class="sub"></span></div>
 <div id="scope" hidden></div>
 <div id="offline" hidden role="alert"></div>
 <div id="filters" hidden>
@@ -2247,7 +2250,7 @@ function teamColor(team){
 function badge(a,model=a.model){
  const label=a.team==='Unclassified'&&!/^(subagent|worker|default|agent)$/i.test(a.role)?a.role:a.team;
  const review=a.team!=='Review'&&(a.group==='Reviewer'||/audit|review/i.test(a.role));
- return modelTag(model)+'<span class="badge" title="'+esc(a.job)+'" style="--role:'+teamColor(a.team)+'">'+esc(label)+(review?' review':'')+'</span>';
+ return (a.machine?'<span class="badge" style="--role:'+(a.machine==='PC'?'#93c7ff':'#79e0c5')+'">'+esc(a.machine)+'</span>':'')+modelTag(model)+'<span class="badge" title="'+esc(a.job)+'" style="--role:'+teamColor(a.team)+'">'+esc(label)+(review?' review':'')+'</span>';
 }
 function series(i){
  return i<9?['Dragon Ball','Girls’ Last Tour','Attack on Titan','Girls’ Last Tour','Dragon Ball','Attack on Titan','Dragon Ball','Attack on Titan','Dragon Ball'][i]:
@@ -2314,7 +2317,7 @@ function swap(id,html){
 }
 function matches(a,ignoreProvider=false,allProjects=false){
  const q=$('search').value.trim().toLowerCase();
- return (allProjects===true||!$('project').value||a.project===$('project').value)&&(ignoreProvider===true||!$('provider').value||a.provider===$('provider').value)&&(!$('role').value||a.team===$('role').value)&&
+ return (!$('machine').value||a.machine===$('machine').value)&&(allProjects===true||!$('project').value||a.project===$('project').value)&&(ignoreProvider===true||!$('provider').value||a.provider===$('provider').value)&&(!$('role').value||a.team===$('role').value)&&
  (!q||[a.alias,a.job,modelLabel(a.model),...Object.keys(a.totals||{}).map(modelLabel),...(a.reviews||[]).map(r=>modelLabel(r[1])),a.goal?.title,a.focus?.title,a.opening,a.focus?.latest,...(a.goal?.milestones||[]).map(s=>s.title),a.name,a.task,a.project,a.result,a.model,a.activity,a.id,...a.files].join(' ').toLowerCase().includes(q));
 }
 function stats(a){
@@ -3101,7 +3104,7 @@ document.addEventListener('click',e=>{
  if(d.expand){if(expanded.has(d.expand))expanded.delete(d.expand);else expanded.add(d.expand);render()}
 });
 $('find').onclick=()=>{if($('filters').hidden)$('filter').click();$('search').focus()};
-const controls=['project','search','provider','role'];
+const controls=['project','search','provider','role','machine'];
 function change(){
  modelFocus='';roleFocus='';
  mode="";
@@ -3168,6 +3171,13 @@ async function poll(){
   now=data.now;issues=data.issues||['Restart Agent Watch to enable local model history'];quotaView(data.allowance,data.providerLimits,data.weekly);usageFields=data.usageFields||[];usageModels=data.usageModels||[];
   const current=refreshTitles(data.gameTitles,lastSync?$('project').value:localStorage.awProject,new Set(data.agents.map(a=>a.project)));
   agents=data.agents.map(normalize).sort((a,b)=>rank[a.status]-rank[b.status]||b.last-a.last);
+  const paired=typeof data.peerOnline==='boolean';
+  $('machines').hidden=!paired;
+  $('machines').style.display=paired?'flex':'none';
+  if(paired){
+   const count=m=>agents.filter(a=>a.machine===m&&a.status==='Active').length;
+   $('machineCounts').textContent='Mac · '+count('Mac')+' active    /    PC · '+(data.peerOnline?count('PC')+' active':'disconnected');
+  }else $('machine').value='';
   roster(agents);byId=new Map(agents.map(a=>[a.id,a]));
   const role=$('role').value;
   const specialties=[...new Set(agents.map(a=>a.team))].sort();

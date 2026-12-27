@@ -4,6 +4,12 @@ A local, read-only browser view of Codex activity across projects, with local Ge
 
 ## Run
 
+### Optional Mac and PC view
+
+Run the Mac server with `python3 watch.py --silent --receive-pc`. From the PC project directory, use `python bridge.py send HOST "cd AgentWatch && python3 bridge.py receive"` with your trusted Mac SSH alias and the correct remote directory. This requires an existing SSH login with a verified host key. The PC dashboard must be running. Run only one sender per Mac and never point it back at itself.
+
+The sender streams the same private activity and usage data as the local dashboard over SSH while running. The Mac stores the PC feed in memory and drops it from view after 20 seconds without fresh readings. Keep both clocks synchronized. Each computer contributes its own local records, so duplicated sessions on both disks can appear twice. Account limits use the most recent available reading per provider. The computer filter applies to activity, while quotas stay account-wide. Stop the sender to disconnect.
+
 Use Python 3.11 or newer with its standard library. Codex must have created a local state database and rollout history. No game installation, npm packages or model subscription is required to view local activity.
 
 On Windows double-click **Agent Watch.pyw** or open PowerShell in this folder and run:

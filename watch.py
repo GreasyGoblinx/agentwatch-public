@@ -30,6 +30,7 @@ cache = {}
 model_index = {}
 log_paths = {}
 feed = ChangeFeed()
+peer = None
 last_request = 0
 last_build = 0
 goal_history = {}
@@ -484,7 +485,8 @@ def respond(since=""):
     with lock:
         last_request=time.monotonic()
         if not last_build or last_request-last_build>1:
-            feed.update(snapshot())
+            current = snapshot()
+            feed.update(peer.combine(current) if peer else current)
             last_build=time.monotonic()
         return feed.body(since)
 
@@ -538,6 +540,10 @@ if __name__=="__main__":
         with urlopen(URL+"/data",timeout=5) as response:
             if "agents" in json.load(response) and "--silent" not in sys.argv: webbrowser.open(URL)
         sys.exit()
+    if "--receive-pc" in sys.argv:
+        from bridge import Peer
+        peer = Peer()
+        Thread(target=peer.listen,daemon=True).start()
     if "--silent" not in sys.argv: webbrowser.open(URL)
     Thread(target=keep_ready,daemon=True).start()
     server.serve_forever()
