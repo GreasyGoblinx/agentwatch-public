@@ -11,6 +11,12 @@ const run = new Function('document','setTimeout','assert','notices','localStorag
   source.slice(0,source.lastIndexOf('soundButton();togglePause();')) + `
   const lead={id:'a',role:'Lead',provider:'Codex',started:1,status:'Active',task:'Design dashboard',events:[],files:[]};
   const registry=new Set(['ESB MOD','fnaf','DOWNFALL']);
+  const reply=(status,type)=>({status,ok:status===200,headers:{get:()=>type}});
+  assert.equal(feedError(reply(200,'application/json')),'');
+  assert.match(feedError({type:'opaqueredirect'}),/Sign-in/);
+  assert.match(feedError(reply(200,'text/html')),/Sign-in/);
+  assert.match(feedError(reply(403,'text/html')),/Access denied/);
+  assert.match(feedError(reply(503,'text/html')),/503/);
   refreshTitles({'ESB MOD':'After Hours',fnaf:'STILLWATER'},'',registry);
   assert.equal(normalize({...lead,project:'ESB MOD'}).project,'After Hours (ESB MOD)');
   assert.equal(projectLabel('fnaf'),'STILLWATER (fnaf)');

@@ -1,5 +1,7 @@
 # Agent Watch handoff
 
+**2.0.2 — Remote reconnects.** The dashboard detects sign-in redirects and retries authentication once per interruption over HTTPS. Network failures preserve the last good update cursor. Initial loads get two minutes and incremental requests get 30 seconds. Checked the local feed and forwarding path, 40 Python tests, dashboard tests and both live server checks. Authenticated recovery on a remote Mac still needs confirmation. If it fails, check the displayed error and whether the login session persists in a standalone browser.
+
 **Current state** — A working local dashboard for every Codex project on this computer. The new standalone repository is the development home. Start with this file and [README.md](README.md). The dashboard is running at [Agent Watch](http://127.0.0.1:48753/) on the original Windows machine. It can be relaunched independently.
 
 ## Product direction

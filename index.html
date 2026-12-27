@@ -3130,18 +3130,41 @@ function connectionError(message){
  $('sync').textContent='Updates interrupted';
  $('quota').textContent='Disconnected · Limits and forecast unavailable';$('quota').saved='';swap('usageQuota','');
 }
+function feedError(response){
+ if(response.status===401||response.redirected||response.type==='opaqueredirect'||response.headers.get('content-type')?.includes('text/html')&&response.ok)
+  return 'Sign-in required. Reopen the dashboard link to sign in.';
+ if(response.status===403)return 'Access denied. Reopen the dashboard in your browser and sign in.';
+ if(!response.ok)return 'Dashboard request failed (HTTP '+response.status+').';
+ return '';
+}
 async function poll(){
  if(pending)return;
  pending=true;
  clearTimeout(timer);
- let failure='Cannot reach the local server.';
+ let failure='Cannot reach the dashboard. Check your connection.';
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),stored.version?30000:120000);
  try{
-  const response=await fetch('/data'+(stored.version?'?since='+stored.version:''),{cache:'no-store',signal:AbortSignal.timeout(lastSync?12000:120000)});
-  if(!response.ok)throw Error();
-  const data=merge(await response.json());
+  const response=await fetch('/data'+(stored.version?'?since='+encodeURIComponent(stored.version):''),{
+   cache:'no-store',credentials:'same-origin',redirect:'manual',signal:controller.signal
+  });
+  const problem=feedError(response);
+  if(problem){
+   failure=problem;
+   if(response.type==='opaqueredirect'&&location.protocol==='https:'&&!sessionStorage.awSignInAttempt){
+    sessionStorage.awSignInAttempt='1';
+    location.reload();
+    return;
+   }
+   throw Error();
+  }
+  failure='The dashboard update was incomplete.';
+  const snapshot=await response.json();
+  if(location.protocol==='https:')sessionStorage.removeItem('awSignInAttempt');
   failure='Server returned an old snapshot.';
-  if(!Number.isFinite(data.now)||Math.abs(Date.now()/1000-data.now)>30)throw Error();
+  if(!Number.isFinite(snapshot.now)||Math.abs(Date.now()/1000-snapshot.now)>30)throw Error();
   failure='Dashboard could not display the latest data.';
+  const data=merge(snapshot);
   now=data.now;issues=data.issues||['Restart Agent Watch to enable local model history'];quotaView(data.allowance,data.providerLimits,data.weekly);usageFields=data.usageFields||[];usageModels=data.usageModels||[];
   const current=refreshTitles(data.gameTitles,lastSync?$('project').value:localStorage.awProject,new Set(data.agents.map(a=>a.project)));
   agents=data.agents.map(normalize).sort((a,b)=>rank[a.status]-rank[b.status]||b.last-a.last);
@@ -3157,9 +3180,10 @@ async function poll(){
   $('live').textContent='Live';$('live').title='Updated '+clock(now)+' · Every 2 seconds';
   $('offline').hidden=true;document.body.classList.remove('off');
  }catch{
-  stored.version='';
-  connectionError(failure);
+  if(failure==='Dashboard could not display the latest data.')stored.version='';
+  connectionError(controller.signal.aborted?'Dashboard download timed out.':failure);
  }finally{
+  clearTimeout(timeout);
   pending=false;
   timer=setTimeout(poll,2000);
  }
