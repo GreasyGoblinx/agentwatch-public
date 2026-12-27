@@ -35,7 +35,7 @@ class Peer:
         for row in data["agents"]:
             row["machine"] = "Mac"
         data["peerOnline"] = False
-        if abs(data["now"] - meta.get("now", 0)) > 20 or meta.get("usageFields") != data["usageFields"]:
+        if abs(data["now"] - meta.get("now", 0)) > 20 or meta.get("usageFields") != list(data["usageFields"]):
             return data
         models = data["usageModels"]
         indices = []
