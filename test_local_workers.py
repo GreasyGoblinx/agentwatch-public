@@ -32,6 +32,16 @@ class LocalWorkerTests(unittest.TestCase):
         self.assertEqual(b["status"],"Done")
         self.assertEqual(list(workers.qwen_jobs(self.root,604921)),[])
 
+    def test_other_local_model(self):
+        job=dict(id="b"*32,started=100,updated=102,role="code",state="done",
+                 model="example-7b:q4",input=45,output=78)
+        path=self.root/(job["id"]+".json")
+        path.write_text(json.dumps(job))
+        worker,=workers.local_jobs(self.root,103)
+        self.assertEqual((worker["provider"],worker["model"]),("Local",job["model"]))
+        path.write_text(json.dumps({**job,"model":"unsafe / path"}))
+        self.assertEqual(list(workers.local_jobs(self.root,103)),[])
+
     def test_qwen_invalid_and_failed(self):
         base=dict(id="a"*32,started=100,updated=102,role="batch",state="done",
                   calls=2,model="qwen4-35b-a3b",input=45,output=78)

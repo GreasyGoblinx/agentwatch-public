@@ -1,5 +1,7 @@
 # Agent Watch handoff
 
+**2.3.0 — Local AI.** The provider cards and filters now show Claude, Codex, Gemini and Local AI in that order. Muse and Qwen keep their model identities. Other local runners can opt into the same bounded status format through the local-jobs folder described in README. No inference is started. The desktop and mobile grids use four equal columns and a two-by-two arrangement respectively. All 45 Python tests, dashboard tests and both standalone checks passed. Live PC data included both Muse and Qwen. Visual review of the layout remains pending.
+
 **2.2.0 — Local Qwen workers.** Added a Qwen provider card and filters,
 parent-linked tasks, fixed activity labels, reported input, cache and
 output counts, and completion totals. The opt-in status reader rejects

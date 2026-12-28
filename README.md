@@ -2,9 +2,16 @@
 
 A local, read-only browser view of Codex activity across projects, with local Gemini, Claude, Muse and Qwen tracking. Read [the project handoff](PROJECT_STATUS.md) before developing.
 
-## Local Qwen workers
+## Local AI workers
 
-Choose **Qwen** in Overview, the provider filter or the project chart.
+The four sections are Claude, Codex, Gemini and Local AI. Choose **Local AI**
+to see Muse, Qwen and other local models together. Model labels remain distinct.
+Other local runners can report jobs in `CODEX_HOME/AgentWatch/local-jobs`
+using the format below with their own public model ID (up to 80 characters,
+starting with a letter or digit, using letters, digits, dots, underscores,
+colons, plus signs and hyphens). Report a job through only one source.
+
+For the existing Qwen integration, use the original folder and model ID.
 Worker programs opt in by atomically replacing one JSON file per real
 assignment in `CODEX_HOME/AgentWatch/qwen-jobs` (default home `~/.codex`).
 The dashboard never starts a model. An idle server does not count as active.
@@ -16,7 +23,7 @@ Use a filename with 32 lowercase hexadecimal digits and the extension
 For running jobs include the local client PID as `pid` and update within
 270 seconds. Stale or missing clients become unknown. A matching Codex
 thread UUID in `parent` attaches the job to its lead. Otherwise it appears
-under Local Qwen. Finished jobs may report nonnegative integer `input`,
+under Local AI. Finished jobs may report nonnegative integer `input`,
 `cached` and `output` token counts and a batch size in `calls`. Cached tokens
 are part of input. Count each completion once, either individually or
 as a batch. Requests are separate from tool calls and subscription limits.

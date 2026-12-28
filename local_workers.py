@@ -24,11 +24,14 @@ def uid(*parts):
 
 
 def qwen_jobs(folder, now):
+    yield from local_jobs(folder, now, legacy=True)
+
+
+def local_jobs(folder, now, legacy=False):
     """Read bounded local status records. Never pass free-form job data to the UI."""
     states = {"running":"Active", "done":"Done", "failed":"Stopped"}
     roles = {"generate":"Sample generation", "check":"Local checks", "review":"Review",
              "code":"Coding", "batch":"Generation batch"}
-    model = "qwen4-35b-a3b"
     for path in folder.glob("*.json"):
         try:
             if not re.fullmatch("[0-9a-f]{32}", path.stem) or path.is_symlink():
@@ -38,7 +41,12 @@ def qwen_jobs(folder, now):
             if len(raw) > 2048:
                 continue
             job = json.loads(raw)
-            if job["id"] != path.stem or job["model"] != model:
+            model = job["model"]
+            if job["id"] != path.stem or not isinstance(model, str):
+                continue
+            if legacy and model != "qwen4-35b-a3b":
+                continue
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:+-]{0,79}", model):
                 continue
             start, last = job["started"], job["updated"]
             if (type(start) is not int or type(last) is not int or
@@ -57,7 +65,7 @@ def qwen_jobs(folder, now):
                 continue
             if calls > 1:
                 label += f" · {calls} requests"
-            worker = record("Qwen", path.stem, "Local Qwen", model, role, start, last,
+            worker = record("Qwen" if legacy else "Local", path.stem, "Local AI", model, role, start, last,
                             status, label+" · "+role, parent)
             # A local model response is a completion, not a tool invocation.
             counts = Counter(finishes=calls if status == "Done" else 0,

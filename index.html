@@ -120,7 +120,7 @@ header select{text-shadow:none}
 
 /* Providers: one line along the shore */
 #sources{margin-bottom:56px}
-.sourceGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--line)}
+.sourceGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line)}
 .sourceGrid button{display:grid;grid-template-columns:28px auto 1fr;gap:3px 12px;align-items:center;padding:20px clamp(14px,1.7vw,28px)}
 .sourceGrid button+button{border-left:1px solid var(--line)}
 .sourceGrid button:hover,.sourceGrid button[aria-pressed=true]{background:var(--raise)}
@@ -473,7 +473,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--bg) 72%,transparent);backdro
  .graphs{grid-template-columns:repeat(3,minmax(0,1fr))}
  .sourceGrid{grid-template-columns:1fr 1fr}
  .sourceGrid button:nth-child(odd){border-left:0}
- .sourceGrid button:last-child{grid-column:1/-1}
+
  .sourceGrid button:nth-child(n+3){border-top:1px solid var(--line)}
  #ridge{min-height:calc(var(--sky) - 206px)}
  #mast{min-height:calc(var(--sky) - 220px)}
@@ -559,7 +559,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--bg) 72%,transparent);backdro
 <div id="offline" hidden role="alert"></div>
 <div id="filters" hidden>
 <input id="search" type="search" placeholder="Search tasks, agents or files  / " aria-label="Search">
-<select id="provider" aria-label="Provider"><option value="">All providers</option><option>Codex</option><option>Gemini</option><option>Claude</option><option>Muse</option><option>Qwen</option></select>
+<select id="provider" aria-label="Provider"><option value="">All providers</option><option>Claude</option><option>Codex</option><option>Gemini</option><option>Local AI</option></select>
 <select id="role" aria-label="Role"><option value="">All roles</option></select>
 <button class="control" id="reset">Reset filters</button>
 </div>
@@ -582,7 +582,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--bg) 72%,transparent);backdro
 <div id="modelRows"></div><div id="workerIndex"></div><div id="workMix"></div><div id="cross"></div><div id="commandBreakdown"></div><div id="projectBreakdown"></div><div id="toolBreakdown"></div>
 <div id="modelTasks"></div>
 <details class="method"><summary>How to read these numbers</summary>
-<p>Completions include Codex turns, final Gemini and Claude responses, successful commands, completed Muse steps and local Qwen responses. Desktop tool records count as calls only. Worker counts include sessions with no completion. Local records only. Cloud chats are outside coverage.</p>
+<p>Completions include Codex turns, final Gemini and Claude responses, successful commands, completed local AI steps and responses. Desktop tool records count as calls only. Worker counts include sessions with no completion. Local records only. Cloud chats are outside coverage.</p>
 <p>All recorded includes available local history and saved totals. Topics are estimated from published replies. Gemini and Claude show model tool requests, not shell exit codes. Input includes cache reads. Provider accounting differs and these counts cannot measure quota. A missing model stays unreported.</p>
 <p>Fresh input excludes cache reads. Tokens arrive in batches. Command exits and tool submissions are separate counters. Tool groups use the first recognized tool in each call. Command types are estimates from command names. Each command gets one category, even when it runs several steps. A nonzero exit can be expected. Time charts cover the last 24 hours. All recorded uses saved totals.</p></details></div>
 </section>
@@ -594,7 +594,7 @@ dialog::backdrop{background:color-mix(in srgb,var(--bg) 72%,transparent);backdro
 <div id="usage" class="view" hidden><div id="usageQuota"></div><section id="share" aria-label="Project usage">
 <div class="shareHeader"><div><h2>Usage by project</h2><small id="shareCaption"></small></div>
 <div class="shareControls">
-<select id="shareProvider" aria-label="Project chart provider"><option>Codex</option><option value="">All providers</option><option>Gemini</option><option>Claude</option><option>Muse</option><option>Qwen</option></select>
+<select id="shareProvider" aria-label="Project chart provider"><option value="">All providers</option><option>Claude</option><option selected>Codex</option><option>Gemini</option><option>Local AI</option></select>
 <select id="shareMetric" aria-label="Project usage metric"><option value="new">Fresh input + output</option><option value="total">Tokens including cache</option><option value="fresh">Fresh input</option><option value="cached">Cache reads</option><option value="output">Output tokens</option><option value="calls">Tool calls</option><option value="commands">Commands</option><option value="finishes">Completions</option></select>
 <select id="shareLive" aria-label="Live comparison window"><option value="300">Live · 5 min</option><option value="900">Live · 15 min</option><option value="3600">Live · 1 hour</option></select>
 <select id="shareRange" aria-label="Project history window"><option value="18000">Last 5 hours</option><option value="86400">Last 24 hours</option><option value="day">Selected day</option><option value="week">Last 7 days</option><option value="all">All recorded</option></select>
@@ -2066,7 +2066,7 @@ function workRows(list,seconds,metric){
   const recent=t=>t<=now&&t>now-seconds;
   if(!seconds){
    for(const [model,values] of Object.entries(a.totals||{})){
-    const o=group(model,a.team||'Unclassified',a.provider);
+    const o=group(model,a.team||'Unclassified',providerGroup(a));
     usageFields.forEach((k,i)=>o[k]=values[i]||0);
     o.last=a.last;
    }
@@ -2075,7 +2075,7 @@ function workRows(list,seconds,metric){
   for(const r of a.usage||[]){
    if(!recent(r[0]))continue;
    const id=usageModels[r[usageFields.length+1]]||'Unreported';
-   const o=group(id,a.team||'Unclassified',a.provider||'Codex');
+   const o=group(id,a.team||'Unclassified',providerGroup(a)||'Codex');
    for(let i=0;i<usageFields.length;i++)o[usageFields[i]]+=r[i+1];
    tick(o,r[0],metric==='fresh'?r[1]-r[2]:usageFields.includes(metric)?r[1+usageFields.indexOf(metric)]:0);
   }
@@ -2152,7 +2152,6 @@ function historySummary(rows){
  '<p>'+total('finishes')+' completions · '+total('calls')+' calls</p><small>'+(sumField(rows,'samples')?total('fresh')+' fresh input · '+total('cached')+' cache reads · '+total('output')+' output':'No token reports')+'</small></section>';
 }
 function providerMark(i){
- if(i===4)return '<svg class="providerMark" aria-hidden="true" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><circle cx="16" cy="15" r="11"/><path d="m20 19 10 10"/></svg>';
  const paths=[
  '<path d="M13 3 4 16l9 13M23 3l9 13-9 13M21 8l-6 16" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/>',
  '<path d="M18 0Q20 14 34 16Q20 18 18 32Q16 18 2 16Q16 14 18 0"/>',
@@ -2161,26 +2160,34 @@ function providerMark(i){
  ];
  return '<svg class="providerMark" aria-hidden="true" viewBox="0 0 36 32" fill="currentColor">'+paths[i]+'</svg>';
 }
+function providerGroup(a){
+ return a.local===true||a.isLocal===true||['Muse','Qwen','Local','Ollama','LM Studio','llama.cpp'].includes(a.provider)?'Local AI':a.provider;
+}
 function providerView(list){
  const active=list.filter(a=>a.status==='Active');
  const selected=$('provider').value;
- const cards=['Codex','Gemini','Claude','Muse','Qwen'].map((provider,i)=>{
-  const pool=agents.filter(a=>a.provider===provider);
+ const cards=[
+  ['Claude',2,'#e07f4c',' finished'],
+  ['Codex',0,'#5b93f0',' turns'],
+  ['Gemini',1,'#2fa79b',' replies'],
+  ['Local AI',3,'#a77be8',' completions']
+ ].map(([provider,mark,color,unit])=>{
+  const pool=agents.filter(a=>providerGroup(a)===provider&&(!$('machine').value||a.machine===$('machine').value));
   const live=pool.filter(a=>a.status==='Active');
   const last=pool.reduce((a,b)=>!a||a.last<b.last?b:a,null);
   const models=[...new Set((live.length?live:pool.slice().sort((a,b)=>b.last-a.last)).map(a=>modelLabel(a.model)))].slice(0,3);
   const {totals}=measure(pool,86400);
   const n=totals.finishes||0;
-  const activity=n?number(n)+[' turns',' replies',' finished',' steps',' replies'][i]:totals.calls?number(totals.calls)+' calls':'No completions';
-  const title=models.join(' · ')||('Waiting for local '+(i===2?'Claude Code transcripts':'records'));
+  const activity=n?number(n)+unit:totals.calls?number(totals.calls)+' calls':'No completions';
+  const title=models.join(' · ')||('Waiting for local '+(provider==='Claude'?'Claude Code transcripts':'records'));
   const bins=Array(30).fill(0);
   for(const a of pool)for(const row of a.usage||[]){
    const b=29-Math.floor((now-row[0])/2880);
    if(b>=0&&b<30)bins[b]+=row[usageFields.indexOf('finishes')+1];
   }
   const peak=Math.max(1,...bins);
-  return '<button data-source="'+provider+'" title="'+esc(title+' · All projects · Filter by '+provider)+'" aria-pressed="'+(selected===provider)+'" style="--source:'+['#5b93f0','#2fa79b','#e07f4c','#a77be8','#63b6ed'][i]+'">'+
-    providerMark(i)+'<strong>'+provider+'</strong><b class="'+(live.length?'lit':'')+'">'+live.length+' live</b>'+
+  return '<button data-source="'+provider+'" title="'+esc(title+' · All projects · Filter by '+provider)+'" aria-pressed="'+(selected===provider)+'" style="--source:'+color+'">'+
+    providerMark(mark)+'<strong>'+provider+'</strong><b class="'+(live.length?'lit':'')+'">'+live.length+' live</b>'+
     '<div class="sourceMeta">'+(last?activity+' · 24h':'No local records')+'</div><div class="micro" aria-hidden="true">'+bins.map(n=>'<i style="height:'+Math.max(6,n*100/peak)+'%;opacity:'+(n?1:.26)+'"></i>').join('')+'</div></button>';
  }).join('');
  swap('sources','<div class="sourceGrid">'+cards+'</div>'+(issues.length?'<small>Read error — '+esc(issues.join(', '))+'</small>':''));
@@ -2327,7 +2334,7 @@ function swap(id,html){
 }
 function matches(a,ignoreProvider=false,allProjects=false){
  const q=$('search').value.trim().toLowerCase();
- return (!$('machine').value||a.machine===$('machine').value)&&(allProjects===true||!$('project').value||a.project===$('project').value)&&(ignoreProvider===true||!$('provider').value||a.provider===$('provider').value)&&(!$('role').value||a.team===$('role').value)&&
+ return (!$('machine').value||a.machine===$('machine').value)&&(allProjects===true||!$('project').value||a.project===$('project').value)&&(ignoreProvider===true||!$('provider').value||providerGroup(a)===$('provider').value)&&(!$('role').value||a.team===$('role').value)&&
  (!q||[a.alias,a.job,modelLabel(a.model),...Object.keys(a.totals||{}).map(modelLabel),...(a.reviews||[]).map(r=>modelLabel(r[1])),a.goal?.title,a.focus?.title,a.opening,a.focus?.latest,...(a.goal?.milestones||[]).map(s=>s.title),a.name,a.task,a.project,a.result,a.model,a.activity,a.id,...a.files].join(' ').toLowerCase().includes(q));
 }
 function stats(a){
@@ -2391,7 +2398,7 @@ function taskGroups(list,history){
  return groups.sort((a,b)=>b.last-a.last);
 }
 function workLine(a,item){
- if(a.provider==='Muse'||a.provider==='Qwen')return brief(item?.result||a.activity,95);
+ if(providerGroup(a)==='Local AI')return brief(item?.result||a.activity,95);
  if(a.provider==='Gemini'||a.provider==='Claude')return brief(item?.result||[a.task,a.result!==a.task?a.result:''].filter(Boolean).join(' · '),95);
  const text=item?.result||a.opening||a.task||a.activity;
  if(!text||text==='[link]')return 'Summary unavailable';
@@ -2440,7 +2447,7 @@ function hero(g){
  const latest=a.events.find(e=>e.time>=a.started&&e.kind==='update');
  const lead=g.item?job(g.item):'<button class="hero"'+ref(a)+'><div class="row">'+face(a)+'<div class="grow">'+
  '<div class="tag"><i class="dot"></i><span class="clip">'+esc(a.project)+'</span><span class="grow"></span>'+esc(a.status)+' · '+elapsed(now-a.started)+'</div>'+
- '<div class="title lines">'+taskTitle(a)+'</div><div class="sub"><strong>'+a.alias+'</strong> '+badge(a)+' · '+esc(a.provider)+'</div></div></div>'+
+ '<div class="title lines">'+taskTitle(a)+'</div><div class="sub"><strong>'+a.alias+'</strong> '+badge(a)+' · '+esc(providerGroup(a))+'</div></div></div>'+
  '<div class="report">'+(!g.members.length&&a.status==='Active'?'<div class="track" role="progressbar" aria-label="In progress"><i class="moving"></i></div>':'')+
  (latest&&latest.text!==a.activity?'<p class="lines">'+esc(brief(latest.text,95))+'</p>':'')+'<p class="lines">'+esc(brief(a.activity,84))+'</p>'+(a.statusOnly?'':stats(a))+'</div></button>';
  return '<div class="mission">'+lead+teamPanel(g)+'</div>';
@@ -2448,7 +2455,7 @@ function hero(g){
 function job({a,e,result},quiet=false){
  const summary=brief(result,94).split(/\s+(?:#{2,}|Built-in imagegen prompt|\|[- ]+\|)/i)[0];
  return '<button class="job"'+ref(a)+(quiet?'':' data-finish="'+e.time+'"')+'>'+face(a)+'<div class="grow"><div class="row"><span class="label clip grow">'+esc(quiet?a.status+' · '+a.project:a.project)+'</span><time>'+age(e.time)+'</time></div>'+
- '<div class="title lines">'+esc(summary)+'</div><div class="sub clip">'+a.alias+' '+badge(a,e.model||a.model)+' · '+esc(a.provider)+'</div></div>'+icon(quiet?'clock':'check','check')+'</button>';
+ '<div class="title lines">'+esc(summary)+'</div><div class="sub clip">'+a.alias+' '+badge(a,e.model||a.model)+' · '+esc(providerGroup(a))+'</div></div>'+icon(quiet?'clock':'check','check')+'</button>';
 }
 function sleeping(list){
  const teams=new Map();
@@ -2638,7 +2645,7 @@ function projectShare(){
  const metric=$('shareMetric').value,range=$('shareRange').value,live=Number($('shareLive').value);
  const provider=$('provider').value||$('shareProvider').value;
  $('shareProvider').hidden=!!$('provider').value;
- const list=agents.filter(a=>matches(a,false,true)&&(!provider||a.provider===provider));
+ const list=agents.filter(a=>matches(a,false,true)&&(!provider||providerGroup(a)===provider));
  const today=dayKey(now),picker=$('shareDay');
  const days=new Set([today]);
  for(const a of list)for(const key of Object.keys(a.hours||{}))days.add(dayKey(Number(key)));
@@ -2882,7 +2889,7 @@ function weeklyDetails(name,trend={},stale){
 }
 function quotaView(data,external={},trends={}){
  weekArgs=[data,external,trends];
- const providers=[['Codex',data||{},'#5b93f0'],['Gemini',external.Gemini||{},'#2fa79b'],['Claude',external.Claude||{},'#e07f4c']];
+ const providers=[['Claude',external.Claude||{},'#e07f4c'],['Codex',data||{},'#5b93f0'],['Gemini',external.Gemini||{},'#2fa79b']];
  function card([name,source,color],detail){
   const weekly=source.windows?.['10080'],short=source.windows?.['300'];
   const stale=source.failed||(source.at&&now-source.at>(name==='Codex'?600:900));
@@ -3009,7 +3016,7 @@ function detail(){
  const parent=byId.get(a.parent),kids=agents.filter(x=>x.parent===a.id);
  swap('details','<div class="row">'+face(a)+'<div class="grow"><b class="title">'+a.alias+'</b><div>'+badge(a)+' · '+series(a.pic)+' · '+esc(a.status)+'</div></div></div>'+
  (guestCast[a.pic-originalCount]?'<a class="link" target="_blank" rel="noreferrer" href="https://myanimelist.net/character/'+guestCast[a.pic-originalCount][2]+'">Character profile ↗</a>':'')+
- '<p class="sub">'+esc([a.project,a.provider,a.model,a.name,a.id].join(' · '))+'</p>'+
+ '<p class="sub">'+esc([a.project,providerGroup(a),a.model,a.name,a.id].join(' · '))+'</p>'+
  agentUsage(a)+(a.focus?'<h3>Inferred goal</h3>'+esc(objective(a))+(a.focus.latest?'<p>'+esc(a.focus.latest)+'</p>':''):'')+
  (a.goal?'<h3>Goal · '+esc(a.goal.status)+'</h3>'+esc(a.goal.title):'')+
  (a.goal?.milestones?.length?'<h3>Milestone evidence</h3>'+milestoneBoard(a.goal.milestones):'')+

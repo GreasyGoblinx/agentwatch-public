@@ -1,7 +1,13 @@
 // Synthetic UI checks. Run with node test_dashboard.js, no server required.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const source = fs.readFileSync(__dirname + '/index.html','utf8').split('<script>')[1].split('</script>')[0];
+const html = fs.readFileSync(__dirname + '/index.html','utf8');
+const source = html.split('<script>')[1].split('</script>')[0];
+for (const id of ['provider','shareProvider']) {
+  const options = html.split('<select id="'+id+'"')[1].split('</select>')[0];
+  assert.deepEqual(Array.from(options.matchAll(/<option[^>]*>([^<]+)/g),m=>m[1]),
+    ['All providers','Claude','Codex','Gemini','Local AI']);
+}
 const notices = [];
 const element = {contains:()=>false,value:'',append:b=>notices.push(b),setAttribute(){}};
 const document = {
@@ -240,11 +246,17 @@ const run = new Function('document','setTimeout','assert','notices','localStorag
   }
   assert.equal(modelLabel('claude-opus-5-6'),'Claude Opus 5.6');
   assert.equal(modelLabel('muse-glimmer-1.5:30b'),'Muse Glimmer 1.5 · 30B');
-  assert.match($('sources').innerHTML,/data-source="Muse"/);
-  assert.match($('sources').innerHTML,/data-source="Qwen"/);
   assert.equal(modelLabel('qwen4-35b-a3b'),'Qwen 4 · 35B A3B');
-  assert.match(providerMark(4),/<circle/);
-  assert.match($('sources').innerHTML,/data-source="Claude"/);
+  assert.deepEqual(Array.from($('sources').innerHTML.matchAll(/data-source="([^"]+)"/g),m=>m[1]),['Claude','Codex','Gemini','Local AI']);
+  {
+   const original=agents;
+   agents=['Muse','Qwen','Custom','Claude'].map((provider,i)=>({...original[0],id:'test'+i,provider,local:i===2}));
+   providerView(agents);
+   assert.match($('sources').innerHTML,/data-source="Local AI".*?3 live/);
+   $('provider').value='Local AI';
+   assert.deepEqual(agents.filter(matches).map(a=>a.provider),['Muse','Qwen','Custom']);
+   $('provider').value='';agents=original;
+  }
   {
   const start=localHours('2026-03-12')[12],stamp=start+100;
   const raw=[100,80,10,2,1,1], prior=[400,100,30,4,2,2];
